@@ -222,8 +222,23 @@ Valores aceitos em `clients.gender`: `Masculino` | `Feminino` | `Outro` | `Não 
 `Outro` quando o cliente carregado já tem esse valor, para que abrir e salvar a ficha de um
 cadastro antigo não apague o gênero silenciosamente.
 
-**Atenção:** a importação Excel/CSV (`normalizeClients.ts` → `normalizeGender`) reconhece
-apenas variações de Masculino/Feminino; qualquer outro texto na planilha vira `undefined`.
+### Importação Excel/CSV — gênero
+
+`normalizeClients.ts` → `normalizeGender` lê as colunas `genero` / `gênero` / `gender` / `sexo`
+e mapeia para os valores do CHECK. As listas de comparação são **sem acento** de propósito: a
+entrada passa por `normalize("NFD")` + remoção de diacríticos antes de comparar, então
+"Não quero informar" chega como "nao quero informar".
+
+| Texto na planilha (qualquer caixa/acento) | Vira |
+|-------------------------------------------|------|
+| `m`, `masc`, `masculino`, `male`, `man`, `homem` | `Masculino` |
+| `f`, `fem`, `feminino`, `female`, `woman`, `mulher` | `Feminino` |
+| `nao quero identificar`, `nao quero informar`, `nao quero dizer`, `prefiro nao informar`, `prefiro nao dizer`, `nao informar`, `nao informado`, `nao declarado`, `nao especificado` | `Não Quero Identificar` |
+| qualquer outro texto | `undefined` (linha importa sem gênero) |
+
+`Outro` **não** é reconhecido de propósito — mapear "outro" da planilha para
+`Não Quero Identificar` seria um chute sobre a intenção da coluna, e `Outro` é um valor
+legado distinto no banco.
 
 **Cidade**
 

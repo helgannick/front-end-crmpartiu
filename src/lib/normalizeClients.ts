@@ -1,11 +1,16 @@
 type RawRow = Record<string, any>;
 
+// Valores aceitos pelo CHECK de clients.gender (migration 007 do backend).
+// 'Outro' é legado e de propósito não é reconhecido na importação: mapear
+// "outro" da planilha para cá seria um chute sobre a intenção da coluna.
+type Gender = "Masculino" | "Feminino" | "Não Quero Identificar";
+
 export interface NormalizedClient {
   name: string;
   email: string;
   phone: string;
   city?: string;
-  gender?: "Masculino" | "Feminino";
+  gender?: Gender;
   instagram?: string;
   birth_date?: string;
   lead_source?: string;
@@ -35,10 +40,17 @@ function pick(row: RawRow, ...keys: string[]): string {
   return "";
 }
 
-function normalizeGender(raw: string): "Masculino" | "Feminino" | null {
+// As listas de compara\u00e7\u00e3o s\u00e3o sem acento de prop\u00f3sito: `v` j\u00e1 vem com os
+// diacr\u00edticos removidos, ent\u00e3o "N\u00e3o quero informar" chega como "nao quero informar".
+function normalizeGender(raw: string): Gender | null {
   const v = raw.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (["m", "masc", "masculino", "male", "man", "homem"].includes(v)) return "Masculino";
   if (["f", "fem", "feminino", "female", "woman", "mulher"].includes(v)) return "Feminino";
+  if ([
+    "nao quero identificar", "nao quero informar", "nao quero dizer",
+    "prefiro nao informar", "prefiro nao dizer",
+    "nao informar", "nao informado", "nao declarado", "nao especificado",
+  ].includes(v)) return "N\u00e3o Quero Identificar";
   return null;
 }
 
