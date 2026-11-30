@@ -112,11 +112,11 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm"
         onClick={() => !loading && onClose()}
       />
 
-      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-gray-900 border border-white/10 shadow-xl p-6 text-white max-h-[90vh] overflow-y-auto">
+      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-navy-900 border border-white/10 shadow-xl p-6 text-white max-h-[90vh] overflow-y-auto">
         {/* Fechar */}
         <button
           onClick={() => !loading && onClose()}

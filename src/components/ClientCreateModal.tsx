@@ -203,11 +203,11 @@ export default function ClientCreateModal({ onClose, onCreated }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-2xl bg-gray-900 border border-white/10 shadow-xl p-6 text-white overflow-y-auto max-h-[90vh]">
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-navy-900 border border-white/10 shadow-xl p-6 text-white overflow-y-auto max-h-[90vh]">
         <h2 className="text-2xl font-bold mb-5">Novo cliente</h2>
 
         <div className="space-y-3">
@@ -250,7 +250,7 @@ export default function ClientCreateModal({ onClose, onCreated }: Props) {
             )}
 
             {showSuggestions && citySuggestions.length > 0 && (
-              <ul className="absolute z-50 w-full mt-1 rounded-xl bg-gray-800 border border-white/20 shadow-xl max-h-52 overflow-y-auto">
+              <ul className="absolute z-50 w-full mt-1 rounded-xl bg-navy-800 border border-white/20 shadow-xl max-h-52 overflow-y-auto">
                 {citySuggestions.map((nome) => (
                   <li
                     key={nome}

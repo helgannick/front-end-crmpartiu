@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ─────────────────────────────────────────────────────────────
+   Design system "Hybrid" — CRM Partiu Pra Boa (2026-11-30)
+   - Navegação e sobreposições (sidebar, modais): azul-marinho
+   - Área de trabalho: clara
+   - Destaque e ações principais: verde (emerald)
+   ───────────────────────────────────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-navy-950: #071029;
+  --color-navy-900: #0b1736;
+  --color-navy-800: #12214a;
+  --color-navy-700: #1b2f5e;
+  --color-navy-600: #2a4380;
+
+  --color-surface: #f4f6fa;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: #0f172a;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 @keyframes fade-in {
@@ -32,4 +32,9 @@ body {
 
 .animate-fade-in {
   animation: fade-in 0.4s ease-out;
+}
+
+/* Números tabulares em indicadores e tabelas */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

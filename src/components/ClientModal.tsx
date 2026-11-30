@@ -40,7 +40,7 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
@@ -48,7 +48,7 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
       <div
         className="
           relative z-10 w-full max-w-md
-          rounded-2xl bg-gray-900 border border-white/10 shadow-xl text-white
+          rounded-2xl bg-navy-900 border border-white/10 shadow-xl text-white
           max-h-[90vh] flex flex-col overflow-hidden
         "
         role="dialog"
@@ -117,7 +117,7 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
 
         {/* Footer (sticky) */}
         {editing && (
-          <div className="px-6 py-4 border-t border-white/10 bg-gray-900">
+          <div className="px-6 py-4 border-t border-white/10 bg-navy-900">
             <div className="flex gap-3">
               <button
                 type="button"

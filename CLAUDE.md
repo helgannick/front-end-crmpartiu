@@ -27,51 +27,57 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 NEXT_PUBLIC_API_BASE_URL=https://backend-crmpartiu.onrender.com
 ```
 
-## Estrutura de arquivos
+## Estrutura de arquivos (redesign Hybrid, 2026-11-30)
 ```
 src/
   app/
-    layout.tsx                    # Layout raiz (fonte Geist)
+    layout.tsx                    # Raiz (Geist, lang pt-BR)
+    globals.css                   # Design system: cores navy-*, surface, .tabular
     page.tsx                      # Redireciona para /auth/login
-    auth/login/page.tsx           # Login
-    register/page.tsx             # Cadastro público (sem auth)
+    auth/login/page.tsx           # Login (tema escuro próprio — fora do shell)
+    register/page.tsx             # Cadastro público (tema próprio — NÃO usa o shell)
     dashboard/
-      page.tsx                    # Dashboard com 4 abas de analytics
-      clients/page.tsx            # Listagem paginada de clientes
+      layout.tsx                  # Protected + AppShell para TODAS as rotas /dashboard/*
+      page.tsx                    # Dashboard: KPIs, crescimento, funil, recentes, aniversário hoje, cidades, leads
+      clients/page.tsx            # Lista: busca/mês/página na URL (?search=&month=&page=), tabela + cartões no celular
+      aniversarios/page.tsx       # BirthdayPanel (D-7/D-0 da automação) + lista do mês paginada (/clients?month=)
+      leads/page.tsx              # Leads para atender (lista vem do AppShell)
+      relatorios/page.tsx         # Funil, origens, cidades (top 30)
   components/
-    ClientView.tsx                # Ficha do cliente (botões WhatsApp, Email, Editar, Excluir)
-    ClientModal.tsx               # Modal container (ClientView + ClientEditForm)
-    ClientEditForm.tsx            # Formulário de edição
-    ClientCreateModal.tsx         # Criação manual de cliente
-    ImportClientsModal.tsx        # Importação em massa Excel/CSV
-    BirthdayList.tsx              # Aniversariantes do mês (dashboard)
-    RecentClients.tsx             # Últimos 5 clientes
-    DashboardCards.tsx            # Cards de métricas (total, semana, mês)
-    DashboardQuickStats.tsx       # Stats rápidas
-    ClientsByCityChart.tsx        # Gráfico por cidade
-    ConversionFunnelChart.tsx     # Funil de conversão
-    EngagementTrendChart.tsx      # Tendência de engajamento
-    TopSourcesPieChart.tsx        # Pizza de origens de lead
-    InactiveClientsList.tsx       # Clientes inativos
-    RetentionCohortHeatmap.tsx    # Heatmap de retenção por coorte
-    CityAutocomplete.tsx          # Autocomplete cidades (3 camadas: static → cache → IBGE)
-    Header.tsx                    # Cabeçalho com nav
-    SuccessModal.tsx              # Modal de sucesso genérico
-    ClientProviders.tsx           # Providers wrapper
-  hooks/
-    usePublicRegister.ts          # Lógica do formulário público
-    useAuthRefresh.ts             # Refresh de token
+    layout/AppShell.tsx           # Sidebar navy + topbar (busca global, sino de leads) + gaveta mobile
+                                  #   useShell(): { hotLeads, reloadHotLeads, openImport }
+    ui/index.tsx                  # Card, CardHeader, CardLink, KpiCard, Button, Badge, PageHeader,
+                                  #   EmptyState, Spinner, Skeleton, Avatar
+    dashboard/widgets.tsx         # GrowthChart, FunnelCard, RecentClientsTable, TodayBirthdays, CityBars, HotLeadsCard
+    BirthdayPanel.tsx             # Painel da automação (tema claro, sem botões de disparo)
+    ClientModal / ClientView / ClientEditForm / ClientMessageHistory   # Ficha (modal navy)
+    ClientCreateModal.tsx / ImportClientsModal.tsx                     # Modais navy
+    EngagementTrendChart / InactiveClientsList / RetentionCohortHeatmap # OCULTOS (sem dados em interactions)
+    CityAutocomplete.tsx / SuccessModal.tsx                            # Usados só em /register
   lib/
-    api.ts                        # apiFetch() — wrapper fetch com auth + refresh automático
-    auth.ts                       # login(), logout(), refreshToken()
-    protected.tsx                 # HOC para rotas protegidas
-    supabaseClient.ts             # Cliente Supabase
-    normalizeClients.ts           # Normalização de dados de importação
-    cities.ts                     # Lista estática de 50+ cidades
-    cityCache.ts                  # Cache localStorage para IBGE
-  types/
-    client.ts                     # Tipos TypeScript do domínio
+    api.ts                        # apiFetch() — erros com .status
+    protected.tsx                 # Guarda de rota + useCurrentUser() (mesmo /auth/me, sem chamada extra)
+    format.ts                     # formatNumber/Percent/BirthDate/DateTime/Phone, initials, MONTHS
+    dataEvents.ts                 # notifyDataChanged() / useOnDataChanged() — recarrega telas abertas
+    useClientModal.tsx            # open(client | id) → abre ClientModal (busca ficha completa por id)
+    normalizeClients.ts, auth.ts, cities.ts, cityCache.ts, supabaseClient.ts (não importado)
 ```
+
+## Design system "Hybrid" — regras
+
+- **Navegação e sobreposições escuras** (sidebar, modais, gaveta): `bg-navy-900` / `navy-800`,
+  backdrop `bg-navy-950/60`. **Área de trabalho clara**: `bg-surface`, cards brancos `border-slate-200`.
+- **Verde = ação principal e item ativo** (`emerald-600`). Badges: `components/ui` → `Badge tone`.
+- Cores custom definidas em `@theme` no `globals.css` (`--color-navy-*`, `--color-surface`).
+- **Sem dado fictício**: KPIs sem "+12%" nem sparklines (backend não tem série histórica);
+  "Atividades recentes" fora até existir `audit_logs`; `conversion_rate` do funil não é exibido
+  (divide estágios não sequenciais — induz leitura errada).
+- **Sidebar só com módulos que funcionam.** Campanhas, Tarefas, Segmentação, Histórico,
+  Usuários e Integrações entram quando existirem.
+- **Orçamento de requisições**: rate limit do backend é 100 req / 15 min por IP. O dashboard faz
+  9 chamadas; o shell faz 1 (hot-leads) por sessão e o `Protected` 1 (`/auth/me`). Antes de
+  adicionar chamadas, reaproveitar `useShell()` / `useCurrentUser()`.
+- `birth_date` é data de calendário: comparar pelo texto (`slice(5,10)`), nunca via `new Date()`.
 
 ## Como fazer chamadas ao backend
 
@@ -119,13 +125,10 @@ Botões de ação existentes:
 
 ## Padrão visual
 
-- Tema escuro: `from-gray-900 via-gray-800 to-black`
-- Glass-morphism: `backdrop-blur-xl bg-white/10 border border-white/10`
-- Cores de ação:
-  - Verde: `emerald-500` (WhatsApp, confirmações)
-  - Azul: `blue-600` (edição)
-  - Vermelho: `red-600` (delete)
-- Mobile-first: `grid-cols-1 md:grid-cols-2`
+Ver "Design system Hybrid — regras" acima. O tema escuro antigo (`from-gray-900 … to-black`,
+glass-morphism) só permanece em `/auth/login`, `/register` e dentro dos modais (agora navy).
+Cores de ação nos modais: verde `emerald` (WhatsApp, salvar), azul `blue-600` (editar),
+vermelho `red-600` (excluir).
 
 ## Tipo Client
 

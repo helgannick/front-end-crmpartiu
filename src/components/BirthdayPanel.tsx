@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+// Painel da automação de aniversários (GET /api/birthday/panel).
+// D-7 e D-0 aqui são o PÚBLICO DA AUTOMAÇÃO: clientes do Rio de Janeiro com telefone.
+// Envio automático suspenso (backend: src/config/whatsapp.js) — os botões de disparo foram
+// removidos; os envios voltarão pela futura Central de Campanhas.
+import { useCallback, useEffect, useState } from "react";
+import { PauseCircle, RefreshCw, PartyPopper, CalendarClock } from "lucide-react";
 import apiFetch from "@/lib/api";
+import { formatNumber, formatPhone, whatsappLink } from "@/lib/format";
+import { Card, CardHeader, Badge, EmptyState, Spinner, Button, Avatar, type BadgeTone } from "@/components/ui";
 
 type MessageStatus = {
   status: "pending_reply" | "sending" | "sent" | "failed" | "expired";
@@ -24,68 +31,47 @@ type PanelData = {
   stats: { sentThisYear: number; convertedThisYear: number; year: number };
 };
 
-function StatusBadge({ ms, convertedYear, currentYear }: { ms: MessageStatus; convertedYear?: number | null; currentYear: number }) {
-  if (convertedYear === currentYear) {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">🏆 Convertido</span>;
-  }
-  if (!ms) {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/40">⚪ Não enviado</span>;
-  }
-  if (ms.campaign === "birthday_converted") {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">🏆 Convertido</span>;
-  }
-  if (ms.status === "pending_reply") {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-500/20 text-yellow-300">💬 Aguardando resposta</span>;
-  }
-  if (ms.status === "sent") {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300">✅ Enviado</span>;
-  }
-  if (ms.status === "failed") {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/20 text-red-300">❌ Falhou</span>;
-  }
-  if (ms.status === "expired") {
-    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/40">⏰ Expirado</span>;
-  }
-  return null;
+function statusOf(ms: MessageStatus, convertedYear: number | undefined, currentYear: number): [BadgeTone, string] {
+  if (convertedYear === currentYear || ms?.campaign === "birthday_converted") return ["violet", "Convertido"];
+  if (!ms) return ["slate", "Não enviado"];
+  if (ms.status === "pending_reply") return ["amber", "Aguardando resposta"];
+  if (ms.status === "sent") return ["blue", "Enviado"];
+  if (ms.status === "failed") return ["red", "Falhou"];
+  if (ms.status === "expired") return ["slate", "Expirado"];
+  return ["slate", ms.status];
 }
 
-function ClientCard({ client, currentYear }: { client: PanelClient; currentYear: number }) {
-  const phone = client.phone?.replace(/\D/g, "") ?? "";
+function Section({
+  title, icon, clients, currentYear,
+}: { title: string; icon: React.ReactNode; clients: PanelClient[]; currentYear: number }) {
   return (
-    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
-      <div className="min-w-0">
-        <p className="font-semibold text-sm truncate">{client.name}</p>
-        {client.phone && (
-          <a
-            href={`https://wa.me/${phone}`}
-            target="_blank"
-            className="text-xs text-white/40 hover:text-emerald-400 transition"
-          >
-            {client.phone}
-          </a>
-        )}
-      </div>
-      <StatusBadge ms={client.messageStatus} convertedYear={client.birthday_converted_year} currentYear={currentYear} />
-    </div>
-  );
-}
-
-function Section({ title, emoji, clients, currentYear }: { title: string; emoji: string; clients: PanelClient[]; currentYear: number }) {
-  if (clients.length === 0) {
-    return (
-      <div className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-5">
-        <h3 className="font-bold text-base mb-3">{emoji} {title}</h3>
-        <p className="text-sm text-white/40">Nenhum aniversariante {title.toLowerCase()}.</p>
-      </div>
-    );
-  }
-  return (
-    <div className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-5">
-      <h3 className="font-bold text-base mb-3">{emoji} {title} <span className="text-white/40 font-normal text-sm">({clients.length})</span></h3>
-      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-        {clients.map(c => <ClientCard key={c.id} client={c} currentYear={currentYear} />)}
-      </div>
-    </div>
+    <Card className="overflow-hidden">
+      <CardHeader title={`${title} (${formatNumber(clients.length)})`} icon={icon} />
+      {clients.length === 0 ? (
+        <EmptyState title={`Nenhum aniversariante ${title.toLowerCase()}`} />
+      ) : (
+        <ul className="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
+          {clients.map((c) => {
+            const [tone, label] = statusOf(c.messageStatus, c.birthday_converted_year, currentYear);
+            return (
+              <li key={c.id} className="flex items-center gap-3 px-5 py-2.5">
+                <Avatar name={c.name} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-800">{c.name}</p>
+                  {c.phone && (
+                    <a href={whatsappLink(c.phone)} target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-slate-500 hover:text-emerald-600 tabular">
+                      {formatPhone(c.phone)}
+                    </a>
+                  )}
+                </div>
+                <Badge tone={tone}>{label}</Badge>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -93,67 +79,58 @@ export default function BirthdayPanel() {
   const [data, setData] = useState<PanelData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch("/api/birthday/panel");
-      setData(res);
+      setData(await apiFetch("/api/birthday/panel"));
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-48">
-        <div className="w-10 h-10 border-[3px] border-white/20 border-t-white rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (!data) return <p className="text-white/40 text-sm">Erro ao carregar painel.</p>;
+  if (loading && !data) return <Card><Spinner /></Card>;
+  if (!data) return <Card><EmptyState title="Erro ao carregar o painel de aniversários" /></Card>;
 
   const { d7, d0, stats } = data;
+  const tiles = [
+    { label: "Aniversário hoje", value: d0.count, tone: "text-rose-600" },
+    { label: "Aniversário em 7 dias", value: d7.count, tone: "text-amber-600" },
+    { label: `Mensagens enviadas em ${stats.year}`, value: stats.sentThisYear, tone: "text-blue-600" },
+    { label: `Convertidos em ${stats.year}`, value: stats.convertedThisYear, tone: "text-violet-600" },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Aniversários hoje", value: d0.count, color: "text-pink-400" },
-          { label: "Aniversários em 7 dias", value: d7.count, color: "text-yellow-400" },
-          { label: `Mensagens enviadas ${stats.year}`, value: stats.sentThisYear, color: "text-blue-400" },
-          { label: `Convertidos ${stats.year}`, value: stats.convertedThisYear, color: "text-emerald-400" },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-4 text-center">
-            <p className={`text-3xl font-extrabold ${color}`}>{value}</p>
-            <p className="text-xs text-white/50 mt-1">{label}</p>
-          </div>
+      <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center">
+        <PauseCircle size={20} className="shrink-0 text-amber-600" />
+        <p className="flex-1 text-sm text-amber-900">
+          <b>Envios automáticos de WhatsApp suspensos.</b> A identificação de aniversariantes continua
+          atualizada; os envios voltarão pela Central de Campanhas.
+        </p>
+        <Button variant="secondary" onClick={load} disabled={loading} className="shrink-0">
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Atualizar
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {tiles.map((t) => (
+          <Card key={t.label} className="p-5">
+            <p className={`text-3xl font-bold tabular ${t.tone}`}>{formatNumber(t.value)}</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">{t.label}</p>
+          </Card>
         ))}
       </div>
+      <p className="-mt-3 text-xs text-slate-500">
+        Público da automação: clientes do Rio de Janeiro com telefone cadastrado.
+      </p>
 
-      {/* Envio automático suspenso (backend: src/config/whatsapp.js). Os botões de disparo
-          D-7/D-0 foram removidos; os envios voltarão pela futura Central de Campanhas. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="flex-1 min-w-[240px] rounded-lg bg-yellow-500/10 border border-yellow-500/20 px-4 py-2 text-sm text-yellow-200/80">
-          ⏸ Envios automáticos de WhatsApp suspensos. A lista de aniversariantes continua atualizada.
-        </p>
-        <button
-          onClick={load}
-          className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 text-sm font-semibold text-white/60 transition"
-        >
-          ↻ Atualizar
-        </button>
-      </div>
-
-      {/* Listas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Section title="Aniversário hoje" emoji="🎉" clients={d0.clients} currentYear={stats.year} />
-        <Section title="Aniversário em 7 dias" emoji="📅" clients={d7.clients} currentYear={stats.year} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Section title="Hoje" icon={<PartyPopper size={18} />} clients={d0.clients} currentYear={stats.year} />
+        <Section title="Em 7 dias" icon={<CalendarClock size={18} />} clients={d7.clients} currentYear={stats.year} />
       </div>
     </div>
   );
