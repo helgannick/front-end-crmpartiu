@@ -222,6 +222,25 @@ Valores aceitos em `clients.gender`: `Masculino` | `Feminino` | `Outro` | `Não 
 `Outro` quando o cliente carregado já tem esse valor, para que abrir e salvar a ficha de um
 cadastro antigo não apague o gênero silenciosamente.
 
+### Importação Excel/CSV — envio em lotes
+
+`ImportClientsModal.tsx` envia os clientes válidos para `POST /clients/bulk` em lotes de
+`IMPORT_BATCH_SIZE = 5000`, em sequência, mostrando `Enviando... X / total`.
+
+**Why:** planilhas reais têm 100k+ linhas. Mandar tudo num request estourava o
+`express.json({ limit: '10mb' })` do backend (413 com corpo HTML → "Erro na API" genérico)
+e o `.max(5000)` do `clientBulkSchema`. O lote é o máximo do schema porque o rate limiter
+`general` permite só 100 req / 15 min por IP — 100k linhas ≈ 21 requests.
+
+**How to apply:**
+- Se mudar o `.max()` do `clientBulkSchema` no backend, ajustar `IMPORT_BATCH_SIZE` junto.
+- Se um lote falhar (ex.: 429), o estado `progress.sent` guarda até onde foi e o botão vira
+  "Continuar importação (X / total)" — retoma do lote que falhou, sem reenviar os anteriores.
+  Reenviar seria inofensivo mesmo assim (upsert com `ignoreDuplicates` por email).
+- O modal não fecha enquanto `loading` está ativo.
+- `apiFetch` agora anexa `status` ao `Error` lançado e usa `Erro na API (<status>)` /
+  mensagem específica de 413 quando o corpo não é JSON.
+
 ### Importação Excel/CSV — gênero
 
 `normalizeClients.ts` → `normalizeGender` lê as colunas `genero` / `gênero` / `gender` / `sexo`

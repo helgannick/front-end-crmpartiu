@@ -10,6 +10,10 @@ type Props = {
   onImported?: () => void;
 };
 
+// Igual ao .max(5000) do clientBulkSchema no backend. Lotes grandes = menos requisições,
+// importante porque o rate limiter geral permite só 100 req / 15 min por IP.
+const IMPORT_BATCH_SIZE = 5000;
+
 type ImportResult = {
   created: number;
   skipped: number;
@@ -24,6 +28,7 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState({ sent: 0, created: 0 });
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -32,6 +37,7 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
     setFileName(file.name);
     setResult(null);
     setError(null);
+    setProgress({ sent: 0, created: 0 });
 
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -59,15 +65,34 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
     setLoading(true);
     setError(null);
 
+    // Retoma de onde parou se um envio anterior foi interrompido (ex.: 429).
+    let sent = progress.sent;
+    let created = progress.created;
+
     try {
-      const data: ImportResult = await apiFetch("/clients/bulk", {
-        method: "POST",
-        body: { clients: valid },
-      });
-      setResult(data);
+      while (sent < valid.length) {
+        const batch = valid.slice(sent, sent + IMPORT_BATCH_SIZE);
+        const data: ImportResult = await apiFetch("/clients/bulk", {
+          method: "POST",
+          body: { clients: batch },
+        });
+        sent += batch.length;
+        created += data.created;
+        setProgress({ sent, created });
+      }
+      setResult({ created, skipped: valid.length - created });
+      setProgress({ sent: 0, created: 0 });
       onImported?.();
     } catch (err: any) {
-      setError(err.message || "Erro ao importar clientes");
+      const base =
+        err?.status === 429
+          ? "Limite de requisições atingido. Aguarde 15 minutos e clique em continuar."
+          : err?.message || "Erro ao importar clientes";
+      setError(
+        sent > 0
+          ? `${base} — ${sent} de ${valid.length} já enviados; a importação continua de onde parou.`
+          : base
+      );
     } finally {
       setLoading(false);
     }
@@ -80,6 +105,7 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
     setResult(null);
     setError(null);
     setShowInvalid(false);
+    setProgress({ sent: 0, created: 0 });
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -87,13 +113,13 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={() => !loading && onClose()}
       />
 
       <div className="relative z-10 w-full max-w-lg rounded-2xl bg-gray-900 border border-white/10 shadow-xl p-6 text-white max-h-[90vh] overflow-y-auto">
         {/* Fechar */}
         <button
-          onClick={onClose}
+          onClick={() => !loading && onClose()}
           className="absolute top-3 right-3 text-white/60 hover:text-white"
           aria-label="Fechar"
         >
@@ -125,7 +151,7 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
                 Nova importação
               </button>
               <button
-                onClick={onClose}
+                onClick={() => !loading && onClose()}
                 className="flex-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 py-2 font-semibold text-sm"
               >
                 Fechar
@@ -211,14 +237,16 @@ export default function ImportClientsModal({ onClose, onImported }: Props) {
                 className="flex-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 py-2 font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {loading
-                  ? "Enviando..."
+                  ? `Enviando... ${progress.sent} / ${valid.length}`
+                  : progress.sent > 0
+                  ? `Continuar importação (${progress.sent} / ${valid.length})`
                   : valid.length > 0
                   ? `Cadastrar ${valid.length} cliente${valid.length !== 1 ? "s" : ""}`
                   : "Cadastrar clientes"}
               </button>
 
               <button
-                onClick={onClose}
+                onClick={() => !loading && onClose()}
                 className="flex-1 rounded-lg bg-white/10 hover:bg-white/20 py-2 font-semibold"
               >
                 Cancelar

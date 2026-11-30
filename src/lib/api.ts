@@ -52,8 +52,14 @@ export async function apiFetch(
       parsed = errorText;
     }
 
-    const details = parsed.details?.map((d: any) => `${d.field}: ${d.message}`).join("; ");
-    throw new Error(details || parsed.message || parsed.error || "Erro na API");
+    const details = parsed?.details?.map((d: any) => `${d.field}: ${d.message}`).join("; ");
+    const fallback =
+      res.status === 413
+        ? "Dados grandes demais para enviar de uma vez (413)"
+        : `Erro na API (${res.status})`;
+    const error = new Error(details || parsed?.message || parsed?.error || fallback) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
 
   if (res.status === 204) return null;
