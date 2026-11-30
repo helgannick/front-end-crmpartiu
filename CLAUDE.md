@@ -222,6 +222,25 @@ Valores aceitos em `clients.gender`: `Masculino` | `Feminino` | `Outro` | `Não 
 `Outro` quando o cliente carregado já tem esse valor, para que abrir e salvar a ficha de um
 cadastro antigo não apague o gênero silenciosamente.
 
+### Dashboard — cards rápidos (`DashboardQuickStats`)
+
+Os antigos "Ativos / Inativos" mostravam sempre 0 (contavam uma coluna `status` que não
+existe em produção). Agora, a partir de `GET /dashboard/status`:
+- **Clientes (compraram)** = `customers` (`bought_with_partiu = true`)
+- **Clientes ativos (90 dias)** = `active_90d` — só quando `interactions_total > 0`;
+  senão o card mostra **Clientes cadastrados** = total da base (decisão do dono, 2026-11-30:
+  não exibir métrica sem dado que a sustente).
+
+`/dashboard/birthdays` agora traz todos os aniversariantes do mês (~4,7 mil), não uma amostra.
+
+### Dashboard — abas ocultas e WhatsApp suspenso (2026-11-30)
+
+- Abas **Engajamento** e **Retenção** removidas de `TABS` em `dashboard/page.tsx`: dependem
+  de `interactions`, que está vazia (gráficos vazios e "100% inativos"). Componentes e
+  endpoints continuam no código; reexibir quando houver interações registradas.
+- `BirthdayPanel`: botões "Disparar D-7 / D-0" removidos (backend responde 423 — envio de
+  WhatsApp suspenso até a Central de Campanhas). A listagem continua.
+
 ### Importação Excel/CSV — envio em lotes
 
 `ImportClientsModal.tsx` envia os clientes válidos para `POST /clients/bulk` em lotes de

@@ -92,7 +92,6 @@ function Section({ title, emoji, clients, currentYear }: { title: string; emoji:
 export default function BirthdayPanel() {
   const [data, setData] = useState<PanelData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [triggering, setTriggering] = useState<"d7" | "d0" | "both" | null>(null);
 
   async function load() {
     setLoading(true);
@@ -103,20 +102,6 @@ export default function BirthdayPanel() {
       console.error(err);
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function triggerJob(type: "d7" | "d0" | "both") {
-    setTriggering(type);
-    try {
-      const route = type === "both" ? "/api/birthday/run" : `/api/birthday/run/${type}`;
-      await apiFetch(route, { method: "POST" });
-      alert(`Job ${type.toUpperCase()} iniciado! Os envios acontecem em background com delay de 3-8 min entre clientes.`);
-      setTimeout(load, 3000);
-    } catch (err: any) {
-      alert(err?.message || "Erro ao disparar job");
-    } finally {
-      setTriggering(null);
     }
   }
 
@@ -151,22 +136,12 @@ export default function BirthdayPanel() {
         ))}
       </div>
 
-      {/* Botões de disparo manual */}
-      <div className="flex flex-wrap gap-3">
-        <button
-          onClick={() => triggerJob("d7")}
-          disabled={!!triggering}
-          className="rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 border border-yellow-500/30 px-4 py-2 text-sm font-semibold text-yellow-300 transition disabled:opacity-50"
-        >
-          {triggering === "d7" ? "Disparando..." : "▶ Disparar D-7"}
-        </button>
-        <button
-          onClick={() => triggerJob("d0")}
-          disabled={!!triggering}
-          className="rounded-lg bg-pink-500/20 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 text-sm font-semibold text-pink-300 transition disabled:opacity-50"
-        >
-          {triggering === "d0" ? "Disparando..." : "▶ Disparar D-0"}
-        </button>
+      {/* Envio automático suspenso (backend: src/config/whatsapp.js). Os botões de disparo
+          D-7/D-0 foram removidos; os envios voltarão pela futura Central de Campanhas. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="flex-1 min-w-[240px] rounded-lg bg-yellow-500/10 border border-yellow-500/20 px-4 py-2 text-sm text-yellow-200/80">
+          ⏸ Envios automáticos de WhatsApp suspensos. A lista de aniversariantes continua atualizada.
+        </p>
         <button
           onClick={load}
           className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 text-sm font-semibold text-white/60 transition"

@@ -14,24 +14,18 @@ import ClientsByCityChart from "@/components/ClientsByCityChart";
 import ClientCreateModal from "@/components/ClientCreateModal";
 import ImportClientsModal from "@/components/ImportClientsModal";
 import ConversionFunnelChart from "@/components/ConversionFunnelChart";
-import EngagementTrendChart from "@/components/EngagementTrendChart";
 import TopSourcesPieChart from "@/components/TopSourcesPieChart";
-import InactiveClientsList from "@/components/InactiveClientsList";
-import RetentionCohortHeatmap from "@/components/RetentionCohortHeatmap";
 import BirthdayPanel from "@/components/BirthdayPanel";
 import HotLeadsList from "@/components/HotLeadsList";
 
 interface CityStats { city: string; total: number; }
 
-const TABS = ["Visão Geral", "Aniversários", "Conversão", "Engajamento", "Retenção"] as const;
+// Abas "Engajamento" e "Retenção" ocultas (decisão de 2026-11-30): dependem da tabela
+// `interactions`, que está vazia — mostravam gráficos vazios e "100% inativos".
+// Os componentes (EngagementTrendChart, InactiveClientsList, RetentionCohortHeatmap) e os
+// endpoints continuam existindo; reexibir quando houver interações registradas.
+const TABS = ["Visão Geral", "Aniversários", "Conversão"] as const;
 type Tab = typeof TABS[number];
-
-const PERIOD_OPTIONS = [
-  { label: "30 dias",  days: 30 },
-  { label: "90 dias",  days: 90 },
-  { label: "6 meses",  days: 180 },
-  { label: "1 ano",    days: 365 },
-];
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
@@ -39,21 +33,17 @@ export default function Dashboard() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("Visão Geral");
-  const [inactiveDays, setInactiveDays] = useState(30);
 
   const [stats, setStats] = useState({
     total: 0, weekly: 0, monthly: 0,
     birthdays: [] as BirthdayClient[], recent: [] as Client[],
-    active: 0, inactive: 0,
+    customers: 0, active90d: 0, interactionsTotal: 0,
   });
   const [clientsByCity, setClientsByCity] = useState<CityStats[]>([]);
 
   const [hotLeads, setHotLeads] = useState<any[]>([]);
   const [funnel, setFunnel] = useState<any>(null);
-  const [trends, setTrends] = useState<any[]>([]);
   const [sources, setSources] = useState<any[]>([]);
-  const [inactiveData, setInactiveData] = useState<any>(null);
-  const [cohorts, setCohorts] = useState<any[]>([]);
 
   const loadStats = async () => {
     try {
@@ -77,8 +67,9 @@ export default function Dashboard() {
         monthly: monthly?.new_clients_month ?? 0,
         birthdays: Array.isArray(birthdays) ? birthdays : [],
         recent: Array.isArray(recent) ? recent : [],
-        active: status?.active ?? 0,
-        inactive: status?.inactive ?? 0,
+        customers: status?.customers ?? 0,
+        active90d: status?.active_90d ?? 0,
+        interactionsTotal: status?.interactions_total ?? 0,
       });
 
       const normalizedByCity: CityStats[] = (() => {
@@ -98,18 +89,12 @@ export default function Dashboard() {
   const loadAdvanced = async () => {
     setAdvancedLoading(true);
     try {
-      const [f, t, s, i, c] = await Promise.all([
+      const [f, s] = await Promise.all([
         apiFetch("/dashboard/conversion-funnel"),
-        apiFetch("/dashboard/engagement-trends"),
         apiFetch("/dashboard/top-sources"),
-        apiFetch(`/dashboard/inactive-clients?days=${inactiveDays}`),
-        apiFetch("/dashboard/retention-cohorts"),
       ]);
       setFunnel(f);
-      setTrends(Array.isArray(t) ? t : []);
       setSources(Array.isArray(s) ? s : []);
-      setInactiveData(i);
-      setCohorts(Array.isArray(c) ? c : []);
     } catch (err) {
       console.error("Erro ao carregar métricas avançadas:", err);
     } finally {
@@ -120,9 +105,9 @@ export default function Dashboard() {
   useEffect(() => { loadStats(); }, []);
 
   useEffect(() => {
-    if (activeTab !== "Visão Geral") loadAdvanced();
+    if (activeTab === "Conversão") loadAdvanced();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, inactiveDays]);
+  }, [activeTab]);
 
   return (
     <Protected>
@@ -169,11 +154,12 @@ export default function Dashboard() {
                   <DashboardCards total={stats.total} week={stats.weekly} month={stats.monthly} />
                 </div>
                 <DashboardQuickStats
-                  active={stats.active}
-                  inactive={stats.inactive}
+                  total={stats.total}
+                  customers={stats.customers}
+                  active90d={stats.active90d}
+                  interactionsTotal={stats.interactionsTotal}
                   birthdays={stats.birthdays.length}
                   recent={stats.recent.length}
-                  onInactiveClick={() => setActiveTab("Engajamento")}
                   onBirthdaysClick={() => setActiveTab("Aniversários")}
                   onRecentClick={() =>
                     document.getElementById("recent-clients")?.scrollIntoView({ behavior: "smooth" })
@@ -194,48 +180,18 @@ export default function Dashboard() {
             {activeTab === "Aniversários" && <BirthdayPanel />}
 
             {/* ── TABS AVANÇADAS ── */}
-            {activeTab !== "Visão Geral" && activeTab !== "Aniversários" && (
+            {activeTab === "Conversão" && (
               <>
-                {/* Filtro de período para inativos */}
-                {activeTab === "Engajamento" && (
-                  <div className="flex items-center gap-2 mb-6">
-                    <span className="text-sm text-white/60">Inativos há mais de:</span>
-                    <div className="flex gap-1">
-                      {PERIOD_OPTIONS.map(({ label, days }) => (
-                        <button key={days} onClick={() => setInactiveDays(days)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                            inactiveDays === days ? "bg-white/20 text-white" : "bg-white/5 text-white/50 hover:bg-white/10"
-                          }`}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 {advancedLoading ? (
                   <div className="flex items-center justify-center h-[40vh]">
                     <div className="w-10 h-10 border-[3px] border-white/20 border-t-white rounded-full animate-spin" />
                   </div>
                 ) : (
                   <>
-                    {activeTab === "Conversão" && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <ConversionFunnelChart data={funnel} />
-                        <TopSourcesPieChart data={sources} />
-                      </div>
-                    )}
-
-                    {activeTab === "Engajamento" && (
-                      <div className="grid grid-cols-1 gap-6">
-                        <EngagementTrendChart data={trends} />
-                        <InactiveClientsList data={inactiveData} days={inactiveDays} />
-                      </div>
-                    )}
-
-                    {activeTab === "Retenção" && (
-                      <RetentionCohortHeatmap data={cohorts} />
-                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <ConversionFunnelChart data={funnel} />
+                      <TopSourcesPieChart data={sources} />
+                    </div>
                   </>
                 )}
               </>

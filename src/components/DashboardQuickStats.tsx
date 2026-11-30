@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Users, UserMinus, Cake, Clock } from "lucide-react";
+import { Users, BadgeCheck, Cake, Clock } from "lucide-react";
 import Link from "next/link";
 
 type StatProps = {
@@ -38,40 +38,46 @@ function StatCard({ label, value, icon, color, onClick, href }: StatProps) {
   return inner;
 }
 
+// "Clientes ativos" = interação registrada nos últimos 90 dias. Enquanto a tabela de
+// interações estiver vazia (não há tela para registrá-las), o número não tem base e o card
+// mostra "Clientes cadastrados" — decisão do dono do produto em 2026-11-30.
 export default function DashboardQuickStats({
-  active,
-  inactive,
+  total,
+  customers,
+  active90d,
+  interactionsTotal,
   birthdays,
   recent,
-  onInactiveClick,
   onBirthdaysClick,
   onRecentClick,
 }: {
-  active: number;
-  inactive: number;
+  total: number;
+  customers: number;
+  active90d: number;
+  interactionsTotal: number;
   birthdays: number;
   recent: number;
-  onInactiveClick?: () => void;
   onBirthdaysClick?: () => void;
   onRecentClick?: () => void;
 }) {
+  const hasInteractions = interactionsTotal > 0;
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-8">
 
       <StatCard
-        label="Ativos"
-        value={active}
-        icon={<Users size={22} />}
+        label="Clientes (compraram)"
+        value={customers}
+        icon={<BadgeCheck size={22} />}
         color="green-400"
-        href="/dashboard/clients"
       />
 
       <StatCard
-        label="Inativos"
-        value={inactive}
-        icon={<UserMinus size={22} />}
-        color="red-400"
-        onClick={onInactiveClick}
+        label={hasInteractions ? "Clientes ativos (90 dias)" : "Clientes cadastrados"}
+        value={hasInteractions ? active90d : total}
+        icon={<Users size={22} />}
+        color="blue-400"
+        href="/dashboard/clients"
       />
 
       <StatCard
