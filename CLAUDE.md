@@ -74,6 +74,10 @@ src/
   (divide estágios não sequenciais — induz leitura errada).
 - **Sidebar só com módulos que funcionam.** Campanhas, Tarefas, Segmentação, Histórico,
   Usuários e Integrações entram quando existirem.
+- **Aniversariantes no dashboard** vêm de `/dashboard/birthdays/summary?month=&day=` (contagens +
+  amostra de 20 com poucos campos). Ao abrir a ficha a partir da amostra, usar `open(id)` —
+  **nunca** passar o objeto parcial ao `ClientModal`: o `ClientEditForm` reenviaria os campos
+  ausentes vazios e apagaria dados.
 - **Orçamento de requisições**: rate limit do backend é 100 req / 15 min por IP. O dashboard faz
   9 chamadas; o shell faz 1 (hot-leads) por sessão e o `Protected` 1 (`/auth/me`). Antes de
   adicionar chamadas, reaproveitar `useShell()` / `useCurrentUser()`.

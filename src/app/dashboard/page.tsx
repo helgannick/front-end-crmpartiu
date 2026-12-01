@@ -18,7 +18,11 @@ import {
 } from "@/components/dashboard/widgets";
 import ClientCreateModal from "@/components/ClientCreateModal";
 
-type BirthdayRow = { id: string; name: string; birth_date: string; phone?: string; city?: string; email?: string };
+type BirthdaySummary = {
+  month_total: number;
+  today_total: number;
+  today: { id: string; name: string; birth_date: string; city?: string | null }[];
+};
 
 type DashboardData = {
   total: number;
@@ -27,7 +31,7 @@ type DashboardData = {
   customers: number;
   active90d: number;
   interactionsTotal: number;
-  birthdays: BirthdayRow[];
+  birthdays: BirthdaySummary;
   recent: { id: string; name: string; email?: string; created_at?: string }[];
   byCity: { city: string; total: number }[];
   byMonth: { month: string; total: number }[];
@@ -37,12 +41,16 @@ type DashboardData = {
 const settled = <T,>(r: PromiseSettledResult<T>) => (r.status === "fulfilled" ? r.value : null);
 
 async function fetchDashboard(): Promise<DashboardData> {
+  // "Hoje" no fuso do navegador (o servidor roda em UTC).
+  const now = new Date();
   const r = await Promise.allSettled([
     apiFetch("/dashboard/total"),
     apiFetch("/dashboard/month"),
     apiFetch("/dashboard/week"),
     apiFetch("/dashboard/status"),
-    apiFetch("/dashboard/birthdays"),
+    // Resumo leve: contagens no banco + amostra de hoje. Antes /dashboard/birthdays trazia o mês
+    // inteiro (25 mil linhas com 313 mil clientes) só para contar.
+    apiFetch(`/dashboard/birthdays/summary?month=${now.getMonth() + 1}&day=${now.getDate()}`),
     apiFetch("/dashboard/recent"),
     apiFetch("/dashboard/clients-by-city"),
     apiFetch("/dashboard/clients-by-month"),
@@ -56,7 +64,11 @@ async function fetchDashboard(): Promise<DashboardData> {
     customers: status?.customers ?? 0,
     active90d: status?.active_90d ?? 0,
     interactionsTotal: status?.interactions_total ?? 0,
-    birthdays: Array.isArray(birthdays) ? birthdays : [],
+    birthdays: {
+      month_total: birthdays?.month_total ?? 0,
+      today_total: birthdays?.today_total ?? 0,
+      today: Array.isArray(birthdays?.today) ? birthdays.today : [],
+    },
     recent: Array.isArray(recent) ? recent : [],
     byCity: Array.isArray(byCity) ? byCity : Array.isArray(byCity?.data) ? byCity.data : [],
     byMonth: Array.isArray(byMonth) ? byMonth : Array.isArray(byMonth?.data) ? byMonth.data : [],
@@ -79,10 +91,7 @@ export default function DashboardPage() {
   useOnDataChanged(reload);
   const { open, modal } = useClientModal(notifyDataChanged);
 
-  // birth_date é data de calendário ("YYYY-MM-DD"): compara texto, sem fuso.
   const now = new Date();
-  const todayKey = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const todayBirthdays = (data?.birthdays ?? []).filter((c) => c.birth_date?.slice(5, 10) === todayKey);
 
   return (
     <>
@@ -122,8 +131,8 @@ export default function DashboardPage() {
             />
             <KpiCard
               tone="amber" icon={<Cake size={20} />} href="/dashboard/aniversarios"
-              label="Aniversariantes do mês" value={formatNumber(data.birthdays.length)}
-              hint={`${formatNumber(todayBirthdays.length)} fazem aniversário hoje`}
+              label="Aniversariantes do mês" value={formatNumber(data.birthdays.month_total)}
+              hint={`${formatNumber(data.birthdays.today_total)} fazem aniversário hoje`}
             />
             {data.interactionsTotal > 0 ? (
               <KpiCard
@@ -156,7 +165,12 @@ export default function DashboardPage() {
           {data ? <RecentClientsTable clients={data.recent} onOpen={open} /> : <Skeleton className="h-[300px]" />}
         </div>
         {data ? (
-          <TodayBirthdays today={todayBirthdays} monthTotal={data.birthdays.length} onOpen={(c) => open(c)} />
+          <TodayBirthdays
+            sample={data.birthdays.today}
+            todayTotal={data.birthdays.today_total}
+            monthTotal={data.birthdays.month_total}
+            onOpen={open}
+          />
         ) : <Skeleton className="h-[300px]" />}
       </div>
 

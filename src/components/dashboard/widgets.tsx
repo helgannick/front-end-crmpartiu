@@ -158,12 +158,14 @@ export function RecentClientsTable({ clients, onOpen }: { clients: Recent[]; onO
 }
 
 /* ── Aniversariantes de hoje ──────────────────────────────── */
-type BirthdayRow = { id: string; name: string; birth_date: string; phone?: string; city?: string };
+// `sample` vem de /dashboard/birthdays/summary com poucos campos: abrir a ficha SEMPRE pelo id
+// (busca o cadastro completo) — abrir com dados parciais faria a edição apagar campos.
+type BirthdaySample = { id: string; name: string; birth_date: string; city?: string | null };
 
 export function TodayBirthdays({
-  today, monthTotal, onOpen,
-}: { today: BirthdayRow[]; monthTotal: number; onOpen: (c: BirthdayRow) => void }) {
-  const shown = today.slice(0, 6);
+  sample, todayTotal, monthTotal, onOpen,
+}: { sample: BirthdaySample[]; todayTotal: number; monthTotal: number; onOpen: (id: string) => void }) {
+  const shown = sample.slice(0, 6);
   return (
     <Card className="h-full overflow-hidden">
       <div className="bg-gradient-to-br from-navy-900 to-navy-700 px-5 py-5 text-white">
@@ -173,16 +175,16 @@ export function TodayBirthdays({
           </p>
           <Link href="/dashboard/aniversarios" className="text-xs font-semibold text-white/70 hover:text-white">Ver todos →</Link>
         </div>
-        <p className="mt-2 text-4xl font-bold tabular">{formatNumber(today.length)}</p>
+        <p className="mt-2 text-4xl font-bold tabular">{formatNumber(todayTotal)}</p>
         <p className="text-sm text-white/60">{formatNumber(monthTotal)} no mês</p>
       </div>
-      {today.length === 0 ? (
+      {todayTotal === 0 ? (
         <EmptyState title="Ninguém faz aniversário hoje" />
       ) : (
         <ul className="divide-y divide-slate-100">
           {shown.map((c) => (
             <li key={c.id}>
-              <button onClick={() => onOpen(c)} className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition hover:bg-slate-50">
+              <button onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition hover:bg-slate-50">
                 <Avatar name={c.name} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-slate-800">{c.name}</span>
@@ -192,9 +194,11 @@ export function TodayBirthdays({
               </button>
             </li>
           ))}
-          {today.length > shown.length && (
-            <li className="px-5 py-2.5 text-center text-xs text-slate-500">
-              e mais {formatNumber(today.length - shown.length)}…
+          {todayTotal > shown.length && (
+            <li>
+              <Link href="/dashboard/aniversarios" className="block px-5 py-2.5 text-center text-xs font-medium text-emerald-700 hover:bg-slate-50">
+                e mais {formatNumber(todayTotal - shown.length)} — ver todos
+              </Link>
             </li>
           )}
         </ul>
