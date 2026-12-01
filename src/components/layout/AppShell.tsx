@@ -10,7 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Users, Cake, MessageCircleHeart, BarChart3, Upload, Smartphone, Trash2,
+  LayoutDashboard, Users, Cake, MessageCircleHeart, BarChart3, Upload, Smartphone, Trash2, History,
   Menu, X, Search, Bell, LogOut, Loader2,
 } from "lucide-react";
 import apiFetch from "@/lib/api";
@@ -60,6 +60,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         { href: "/dashboard/clients", label: "Clientes", icon: <Users size={18} /> },
         { href: "/dashboard/aniversarios", label: "Aniversariantes", icon: <Cake size={18} /> },
         { href: "/dashboard/leads", label: "Leads para atender", icon: <MessageCircleHeart size={18} />, badge: hotLeads },
+        { href: "/dashboard/historico", label: "Histórico", icon: <History size={18} /> },
       ],
     },
     {

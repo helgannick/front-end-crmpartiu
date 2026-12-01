@@ -45,6 +45,7 @@ src/
       relatorios/page.tsx         # Funil, origens, cidades (top 30)
       whatsapp/page.tsx           # Status da conexão (só leitura) + aviso de envio suspenso
       lixeira/page.tsx            # Clientes excluídos (paginado) + Restaurar
+      historico/page.tsx          # Histórico de atividades (audit_logs), filtro por tipo, paginado
   components/
     layout/AppShell.tsx           # Sidebar navy + topbar (busca global, sino de leads) + gaveta mobile
                                   #   useShell(): { hotLeads, reloadHotLeads, openImport }
@@ -72,9 +73,10 @@ src/
 - **Verde = ação principal e item ativo** (`emerald-600`). Badges: `components/ui` → `Badge tone`.
 - Cores custom definidas em `@theme` no `globals.css` (`--color-navy-*`, `--color-surface`).
 - **Sem dado fictício**: KPIs sem "+12%" nem sparklines (backend não tem série histórica);
-  "Atividades recentes" fora até existir `audit_logs`; `conversion_rate` do funil não é exibido
+  "Atividades recentes" vem de `audit_logs` (`lib/audit.ts` → `describeAudit`), e 503
+  `AUDIT_UNAVAILABLE` vira "Histórico ainda não ativado"; `conversion_rate` do funil não é exibido
   (divide estágios não sequenciais — induz leitura errada).
-- **Sidebar (2026-12-01):** Dashboard · Relacionamento (Clientes, Aniversariantes, Leads) ·
+- **Sidebar (2026-12-01):** Dashboard · Relacionamento (Clientes, Aniversariantes, Leads, Histórico) ·
   Comunicação (WhatsApp) · Gestão (Relatórios, Importar contatos) · Sistema (Lixeira).
 - **Sidebar só com módulos que funcionam.** Campanhas, Tarefas, Segmentação, Histórico,
   Usuários e Integrações entram quando existirem.
@@ -87,7 +89,7 @@ src/
   voltar a esperar todas as chamadas (`Promise.all/allSettled` + um `setState`): a varredura de
   cidades (~30–60 s com cache frio) seguraria a tela inteira.
 - **Orçamento de requisições**: rate limit do backend é 100 req / 15 min por IP. O dashboard faz
-  9 chamadas; o shell faz 1 (hot-leads) por sessão e o `Protected` 1 (`/auth/me`). Antes de
+  10 chamadas (9 + atividades); o shell faz 1 (hot-leads) por sessão e o `Protected` 1 (`/auth/me`). Antes de
   adicionar chamadas, reaproveitar `useShell()` / `useCurrentUser()`.
 - `birth_date` é data de calendário: comparar pelo texto (`slice(5,10)`), nunca via `new Date()`.
 

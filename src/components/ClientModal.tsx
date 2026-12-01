@@ -4,6 +4,7 @@ import { useState } from "react";
 import ClientView from "./ClientView";
 import ClientEditForm from "./ClientEditForm";
 import ClientMessageHistory from "./ClientMessageHistory";
+import ClientAuditHistory from "./ClientAuditHistory";
 
 export type Client = {
   id: string;
@@ -28,7 +29,8 @@ type ClientModalProps = {
   onUpdated?: () => void;
 };
 
-type ModalTab = "dados" | "historico";
+type ModalTab = "dados" | "historico" | "alteracoes";
+const TAB_LABEL: Record<ModalTab, string> = { dados: "Dados", historico: "Mensagens", alteracoes: "Alterações" };
 
 export default function ClientModal({ client, onClose, onUpdated }: ClientModalProps) {
   const [editing, setEditing] = useState(false);
@@ -72,7 +74,7 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
         {/* Abas — só visível fora do modo edição */}
         {!editing && (
           <div className="flex gap-1 px-6 pt-3 pb-0">
-            {(["dados", "historico"] as ModalTab[]).map((tab) => (
+            {(["dados", "historico", "alteracoes"] as ModalTab[]).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -80,7 +82,7 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
                   activeTab === tab ? "bg-white/20 text-white" : "text-white/50 hover:text-white/80"
                 }`}
               >
-                {tab === "dados" ? "Dados" : "Histórico"}
+                {TAB_LABEL[tab]}
               </button>
             ))}
           </div>
@@ -98,8 +100,10 @@ export default function ClientModal({ client, onClose, onUpdated }: ClientModalP
                   onClose();
                 }}
               />
-            ) : (
+            ) : activeTab === "historico" ? (
               <ClientMessageHistory clientId={client.id} />
+            ) : (
+              <ClientAuditHistory clientId={client.id} />
             )
           ) : (
             <ClientEditForm

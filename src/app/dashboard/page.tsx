@@ -3,15 +3,17 @@
 // Dashboard Hybrid (2026-11-30). Somente indicadores com dado real:
 // - sem variação percentual nem mini-gráficos nos cards (o backend não fornece série histórica)
 // - "Clientes ativos (90 dias)" só aparece quando houver interações registradas
-// - "Atividades recentes" fica de fora até existir audit_logs (migration 006)
+// - "Atividades recentes" vem de audit_logs (migration 006); sem a tabela mostra "não ativado"
 import { useCallback, useEffect, useState } from "react";
-import { Users, UserPlus, BadgeCheck, Cake, MessageCircleHeart, Activity, Upload, Plus, MapPin } from "lucide-react";
+import { Users, UserPlus, BadgeCheck, Cake, MessageCircleHeart, Activity, Upload, Plus, MapPin, History } from "lucide-react";
 import apiFetch from "@/lib/api";
 import { useCurrentUser } from "@/lib/protected";
 import { useOnDataChanged, notifyDataChanged } from "@/lib/dataEvents";
 import { useClientModal } from "@/lib/useClientModal";
 import { formatNumber, formatPercent } from "@/lib/format";
-import { KpiCard, PageHeader, Button, Skeleton, Card, CardHeader, Spinner } from "@/components/ui";
+import { KpiCard, PageHeader, Button, Skeleton, Card, CardHeader, CardLink, Spinner, EmptyState } from "@/components/ui";
+import { fetchAuditLogs, isAuditUnavailable, type AuditLog } from "@/lib/audit";
+import ActivityList from "@/components/audit/ActivityList";
 import { useShell } from "@/components/layout/AppShell";
 import {
   GrowthChart, FunnelCard, RecentClientsTable, TodayBirthdays, CityBars, HotLeadsCard,
@@ -41,6 +43,7 @@ type Slices = {
   byCity?: { city: string; total: number }[] | null;
   byMonth?: { month: string; total: number }[] | null;
   funnel?: Funnel | null;
+  activities?: AuditLog[] | null | "unavailable";
 };
 
 const arr = <T,>(v: unknown): T[] | null =>
@@ -65,6 +68,9 @@ function loadDashboard(apply: (patch: Slices) => void) {
   get("/dashboard/clients-by-month", (v) => ({ byMonth: arr(v) }));
   get("/dashboard/conversion-funnel", (v) => ({ funnel: v ?? null }));
   get("/dashboard/clients-by-city", (v) => ({ byCity: arr(v) }));
+  fetchAuditLogs({ limit: 6 })
+    .then((r) => apply({ activities: r.data }))
+    .catch((e) => apply({ activities: isAuditUnavailable(e) ? "unavailable" : null }));
 }
 
 const num = (v: number | null | undefined) => (v === undefined ? "…" : formatNumber(v));
@@ -183,6 +189,23 @@ export default function DashboardPage() {
           ) : <CityBars data={d.byCity ?? []} />}
         </div>
         <HotLeadsCard leads={hotLeads} />
+      </div>
+
+      {/* Atividades recentes (histórico — migration 006) */}
+      <div className="mt-6">
+        <Card className="overflow-hidden">
+          <CardHeader
+            title="Atividades recentes"
+            icon={<History size={18} />}
+            subtitle="Cadastros, edições, exclusões e restaurações de clientes"
+            action={Array.isArray(d.activities) && d.activities.length > 0 ? <CardLink href="/dashboard/historico">Ver todas</CardLink> : undefined}
+          />
+          {d.activities === undefined ? <Spinner /> :
+            d.activities === "unavailable" ? <EmptyState title="Histórico ainda não ativado" /> :
+            d.activities === null ? <EmptyState title="Não foi possível carregar as atividades" /> :
+            d.activities.length === 0 ? <EmptyState icon={<History size={20} />} title="Nenhuma atividade registrada ainda" description="As próximas edições, cadastros e exclusões aparecerão aqui." /> :
+            <div className="pb-2"><ActivityList logs={d.activities} onOpen={open} compact /></div>}
+        </Card>
       </div>
 
       {showCreate && (
