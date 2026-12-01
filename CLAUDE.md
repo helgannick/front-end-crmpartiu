@@ -80,6 +80,11 @@ src/
   Comunicação (WhatsApp) · Gestão (Relatórios, Importar contatos) · Sistema (Lixeira).
 - **Sidebar só com módulos que funcionam.** Campanhas, Tarefas, Segmentação, Histórico,
   Usuários e Integrações entram quando existirem.
+- **Edição de cliente (`ClientEditForm`)**: carrega a ficha completa (`GET /clients/:id`) antes
+  de mostrar o form e envia **só os campos alterados** (vazio → null; telefone só dígitos).
+  Gêneros vêm de `client_music_genres[].music_genres.id` e só vão no payload se mudaram.
+  Antes o form começava com gêneros vazios e **apagava os gêneros** (142 clientes têm) e o
+  evento favorito a cada edição. Se a ficha não carregar, gêneros ficam desativados.
 - **Aniversariantes no dashboard** vêm de `/dashboard/birthdays/summary?month=&day=` (contagens +
   amostra de 20 com poucos campos). Ao abrir a ficha a partir da amostra, usar `open(id)` —
   **nunca** passar o objeto parcial ao `ClientModal`: o `ClientEditForm` reenviaria os campos

@@ -1,5 +1,12 @@
 "use client";
 
+// Edição de cliente. Regras (correção de 2026-12-01):
+// - Carrega a ficha COMPLETA (GET /clients/:id) antes de liberar o formulário: a lista e o
+//   dashboard passam linhas sem gêneros/evento favorito. Antes o form começava com gêneros
+//   vazios e, ao salvar, APAGAVA os gêneros do cliente (e o evento favorito).
+// - Envia SÓ os campos alterados. Campo esvaziado → null (o backend limpa o valor).
+//   Valores antigos fora do padrão (ex.: telefone formatado) não bloqueiam outras edições.
+// - Gêneros só vão no payload se a seleção mudou.
 import { useState, useEffect } from "react";
 import apiFetch from "@/lib/api";
 
@@ -19,6 +26,7 @@ type Client = {
   music_genre_other?: string | null;
   gender?: "Masculino" | "Feminino" | string | null;
   contacted?: boolean | null;
+  client_music_genres?: { music_genres?: { id: string; name: string } | null }[] | null;
 };
 
 function toLabel(value: { name: string } | string | null | undefined): string {
@@ -29,19 +37,69 @@ function toLabel(value: { name: string } | string | null | undefined): string {
 
 const LEAD_SOURCES = ["Instagram", "Evento", "Cupom", "Grupo WhatsApp", "Outro"];
 
-export default function ClientEditForm({
-  client,
-  onCancel,
-  onSaved,
-  hideActions = false,
-}: {
+type Props = {
   client: Client;
   onCancel: () => void;
   onSaved: () => void;
   hideActions?: boolean;
-}) {
+};
+
+const genreIdsOf = (c: Client) =>
+  (c.client_music_genres ?? []).map((x) => x.music_genres?.id).filter((id): id is string => !!id);
+
+/** Carrega a ficha completa e só então mostra o formulário. */
+export default function ClientEditForm(props: Props) {
+  const [full, setFull] = useState<Client | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    apiFetch(`/clients/${props.client.id}`)
+      .then((c) => { if (alive) setFull(c); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [props.client.id]);
+
+  if (!full && !failed) {
+    return (
+      <div className="flex items-center justify-center py-10">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
+      </div>
+    );
+  }
+  // Sem a ficha completa: edita os demais campos, mas não mexe em gêneros (não sabemos os atuais).
+  return <EditForm {...props} client={full ?? props.client} genresEditable={!!full} />;
+}
+
+const TEXT_FIELDS = [
+  "name", "email", "city", "phone", "birth_date", "lead_source",
+  "favorite_event", "last_event", "music_genre_other", "gender",
+] as const;
+
+function EditForm({
+  client,
+  onCancel,
+  onSaved,
+  hideActions = false,
+  genresEditable,
+}: Props & { genresEditable: boolean }) {
   const [genresList, setGenresList] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  const [initialGenres] = useState(() => genreIdsOf(client));
+
+  const [initial] = useState(() => ({
+    name: client.name || "",
+    email: client.email || "",
+    city: client.city || "",
+    phone: client.phone || "",
+    birth_date: client.birth_date || "",
+    lead_source: client.lead_source || "",
+    favorite_event: toLabel(client.favorite_event),
+    last_event: toLabel(client.last_event),
+    bought_with_partiu: !!client.bought_with_partiu,
+    music_genre_other: client.music_genre_other || "",
+    gender: client.gender || "",
+  }));
 
   const [form, setForm] = useState({
     name: client.name || "",
@@ -53,7 +111,7 @@ export default function ClientEditForm({
     favorite_event: toLabel(client.favorite_event),
     last_event: toLabel(client.last_event),
     bought_with_partiu: !!client.bought_with_partiu,
-    music_genres: Array.isArray(client.music_genres) ? client.music_genres : [],
+    music_genres: genreIdsOf(client),
     music_genre_other: client.music_genre_other || "",
     gender: client.gender || "",
   });
@@ -81,31 +139,37 @@ export default function ClientEditForm({
   }
 
   const handleSave = async () => {
+    // Monta o payload só com o que mudou. Vazio → null (limpa); nome/email vazios seguem como
+    // texto para o backend responder com a mensagem de validação certa.
+    const clean = (f: (typeof TEXT_FIELDS)[number], v: string) => {
+      const t = v.trim();
+      if (f === "phone") return t ? t.replace(/\D/g, "") : null;
+      if (f === "name" || f === "email") return t;
+      return t === "" ? null : t;
+    };
+    const body: Record<string, unknown> = {};
+    for (const f of TEXT_FIELDS) {
+      const before = clean(f, initial[f]);
+      const after = clean(f, form[f]);
+      if (after !== before) body[f] = after;
+    }
+    if (form.bought_with_partiu !== initial.bought_with_partiu) body.bought_with_partiu = form.bought_with_partiu;
+    const sameGenres =
+      form.music_genres.length === initialGenres.length &&
+      form.music_genres.every((g) => initialGenres.includes(g));
+    if (genresEditable && !sameGenres) body.music_genres = form.music_genres;
+
+    if (Object.keys(body).length === 0) {
+      onSaved(); // nada mudou
+      return;
+    }
+
     try {
       setLoading(true);
-
-      await apiFetch(`/clients/${client.id}`, {
-        method: "PUT",
-        body: {
-          name: form.name,
-          email: form.email,
-          city: form.city,
-          phone: form.phone,
-          birth_date: form.birth_date || null,
-          lead_source: form.lead_source || null,
-          // Backend aceita nome do evento como string e resolve o ID internamente
-          favorite_event: form.favorite_event || null,
-          last_event: form.last_event || null,
-          bought_with_partiu: form.bought_with_partiu,
-          music_genres: form.music_genres,
-          music_genre_other: form.music_genre_other || null,
-          gender: form.gender || null,
-        },
-      });
-
+      await apiFetch(`/clients/${client.id}`, { method: "PUT", body });
       onSaved();
-    } catch (err: any) {
-      alert(err?.message || "Erro ao atualizar cliente");
+    } catch (err: unknown) {
+      alert((err as Error)?.message || "Erro ao atualizar cliente");
     } finally {
       setLoading(false);
     }
@@ -214,6 +278,11 @@ export default function ClientEditForm({
       {/* Gêneros musicais */}
       <div className="rounded-lg bg-black/20 border border-white/10 p-3">
         <p className="text-sm font-semibold mb-2 text-white">Gêneros musicais</p>
+        {!genresEditable && (
+          <p className="mb-2 text-xs text-amber-300">
+            Não foi possível carregar os gêneros atuais — eles não serão alterados nesta edição.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {genresList.map((g) => {
             const active = form.music_genres.includes(g.id);
@@ -221,8 +290,9 @@ export default function ClientEditForm({
               <button
                 key={g.id}
                 type="button"
+                disabled={!genresEditable}
                 onClick={() => toggleGenre(g.id)}
-                className={`px-3 py-1 rounded-full text-xs border transition ${
+                className={`px-3 py-1 rounded-full text-xs border transition disabled:opacity-40 disabled:cursor-not-allowed ${
                   active
                     ? "bg-blue-600 border-blue-500 text-white"
                     : "bg-transparent border-white/20 hover:bg-white/10 text-white"
