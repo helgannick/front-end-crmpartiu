@@ -5,13 +5,13 @@
 // - "Clientes ativos (90 dias)" só aparece quando houver interações registradas
 // - "Atividades recentes" fica de fora até existir audit_logs (migration 006)
 import { useCallback, useEffect, useState } from "react";
-import { Users, UserPlus, BadgeCheck, Cake, MessageCircleHeart, Activity, Upload, Plus } from "lucide-react";
+import { Users, UserPlus, BadgeCheck, Cake, MessageCircleHeart, Activity, Upload, Plus, MapPin } from "lucide-react";
 import apiFetch from "@/lib/api";
 import { useCurrentUser } from "@/lib/protected";
 import { useOnDataChanged, notifyDataChanged } from "@/lib/dataEvents";
 import { useClientModal } from "@/lib/useClientModal";
 import { formatNumber, formatPercent } from "@/lib/format";
-import { KpiCard, PageHeader, Button, Skeleton } from "@/components/ui";
+import { KpiCard, PageHeader, Button, Skeleton, Card, CardHeader, Spinner } from "@/components/ui";
 import { useShell } from "@/components/layout/AppShell";
 import {
   GrowthChart, FunnelCard, RecentClientsTable, TodayBirthdays, CityBars, HotLeadsCard,
@@ -24,74 +24,69 @@ type BirthdaySummary = {
   today: { id: string; name: string; birth_date: string; city?: string | null }[];
 };
 
-type DashboardData = {
-  total: number;
-  monthly: number;
-  weekly: number;
-  customers: number;
-  active90d: number;
-  interactionsTotal: number;
-  birthdays: BirthdaySummary;
-  recent: { id: string; name: string; email?: string; created_at?: string }[];
-  byCity: { city: string; total: number }[];
-  byMonth: { month: string; total: number }[];
-  funnel: { novo: number; engajando: number; recorrente: number; vip: number; total: number } | null;
+type Status = { customers: number; active_90d: number; interactions_total: number };
+type Funnel = { novo: number; engajando: number; recorrente: number; vip: number; total: number };
+
+// Cada bloco tem a sua fatia de dados e aparece assim que ela chega.
+// undefined = carregando · null = falhou (mostra "—" / estado vazio).
+// Antes a página esperava as 9 chamadas; a varredura de cidades (~30–60 s com o cache frio,
+// 313 mil clientes) segurava a tela inteira.
+type Slices = {
+  total?: number | null;
+  monthly?: number | null;
+  weekly?: number | null;
+  status?: Status | null;
+  birthdays?: BirthdaySummary | null;
+  recent?: { id: string; name: string; email?: string; created_at?: string }[] | null;
+  byCity?: { city: string; total: number }[] | null;
+  byMonth?: { month: string; total: number }[] | null;
+  funnel?: Funnel | null;
 };
 
-const settled = <T,>(r: PromiseSettledResult<T>) => (r.status === "fulfilled" ? r.value : null);
+const arr = <T,>(v: unknown): T[] | null =>
+  Array.isArray(v) ? (v as T[]) : Array.isArray((v as { data?: unknown })?.data) ? ((v as { data: T[] }).data) : null;
 
-async function fetchDashboard(): Promise<DashboardData> {
+/** Dispara as chamadas em paralelo; `apply` recebe cada fatia quando ela chega. */
+function loadDashboard(apply: (patch: Slices) => void) {
   // "Hoje" no fuso do navegador (o servidor roda em UTC).
   const now = new Date();
-  const r = await Promise.allSettled([
-    apiFetch("/dashboard/total"),
-    apiFetch("/dashboard/month"),
-    apiFetch("/dashboard/week"),
-    apiFetch("/dashboard/status"),
-    // Resumo leve: contagens no banco + amostra de hoje. Antes /dashboard/birthdays trazia o mês
-    // inteiro (25 mil linhas com 313 mil clientes) só para contar.
-    apiFetch(`/dashboard/birthdays/summary?month=${now.getMonth() + 1}&day=${now.getDate()}`),
-    apiFetch("/dashboard/recent"),
-    apiFetch("/dashboard/clients-by-city"),
-    apiFetch("/dashboard/clients-by-month"),
-    apiFetch("/dashboard/conversion-funnel"),
-  ]);
-  const [total, month, week, status, birthdays, recent, byCity, byMonth, funnel] = r.map(settled);
-  return {
-    total: total?.total ?? 0,
-    monthly: month?.new_clients_month ?? 0,
-    weekly: week?.new_clients_week ?? 0,
-    customers: status?.customers ?? 0,
-    active90d: status?.active_90d ?? 0,
-    interactionsTotal: status?.interactions_total ?? 0,
-    birthdays: {
-      month_total: birthdays?.month_total ?? 0,
-      today_total: birthdays?.today_total ?? 0,
-      today: Array.isArray(birthdays?.today) ? birthdays.today : [],
-    },
-    recent: Array.isArray(recent) ? recent : [],
-    byCity: Array.isArray(byCity) ? byCity : Array.isArray(byCity?.data) ? byCity.data : [],
-    byMonth: Array.isArray(byMonth) ? byMonth : Array.isArray(byMonth?.data) ? byMonth.data : [],
-    funnel: funnel ?? null,
-  };
+  const get = (path: string, toPatch: (v: any) => Slices) => // eslint-disable-line @typescript-eslint/no-explicit-any
+    apiFetch(path).then((v) => apply(toPatch(v))).catch(() => apply(toPatch(null)));
+
+  get("/dashboard/total", (v) => ({ total: v ? v.total ?? 0 : null }));
+  get("/dashboard/month", (v) => ({ monthly: v ? v.new_clients_month ?? 0 : null }));
+  get("/dashboard/week", (v) => ({ weekly: v ? v.new_clients_week ?? 0 : null }));
+  get("/dashboard/status", (v) => ({ status: v ?? null }));
+  // Resumo leve: contagens no banco + amostra de hoje (antes vinha o mês inteiro).
+  get(`/dashboard/birthdays/summary?month=${now.getMonth() + 1}&day=${now.getDate()}`, (v) => ({
+    birthdays: v ? { month_total: v.month_total ?? 0, today_total: v.today_total ?? 0, today: Array.isArray(v.today) ? v.today : [] } : null,
+  }));
+  get("/dashboard/recent", (v) => ({ recent: arr(v) }));
+  get("/dashboard/clients-by-month", (v) => ({ byMonth: arr(v) }));
+  get("/dashboard/conversion-funnel", (v) => ({ funnel: v ?? null }));
+  get("/dashboard/clients-by-city", (v) => ({ byCity: arr(v) }));
 }
+
+const num = (v: number | null | undefined) => (v === undefined ? "…" : formatNumber(v));
 
 export default function DashboardPage() {
   const user = useCurrentUser();
   const { hotLeads, openImport } = useShell();
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [d, setD] = useState<Slices>({});
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    fetchDashboard().then((d) => { if (alive) setData(d); });
+    loadDashboard((patch) => { if (alive) setD((prev) => ({ ...prev, ...patch })); });
     return () => { alive = false; };
   }, []);
-  const reload = useCallback(() => { fetchDashboard().then(setData); }, []);
+  // Recarga (importação/cadastro): mantém o que já está na tela enquanto chegam os dados novos.
+  const reload = useCallback(() => { loadDashboard((patch) => setD((prev) => ({ ...prev, ...patch }))); }, []);
   useOnDataChanged(reload);
   const { open, modal } = useClientModal(notifyDataChanged);
 
   const now = new Date();
+  const kpiSkeleton = <Skeleton className="h-[152px]" />;
 
   return (
     <>
@@ -108,76 +103,84 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Indicadores */}
+      {/* Indicadores — cada card aparece quando o seu número chega */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {!data ? (
-          Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[152px]" />)
+        {d.total === undefined ? kpiSkeleton : (
+          <KpiCard
+            tone="navy" icon={<Users size={20} />} href="/dashboard/clients"
+            label="Total de contatos" value={num(d.total)}
+            hint={`+${num(d.monthly)} neste mês`}
+          />
+        )}
+        {d.monthly === undefined ? kpiSkeleton : (
+          <KpiCard
+            tone="emerald" icon={<UserPlus size={20} />}
+            label="Novos no mês" value={num(d.monthly)}
+            hint={`${num(d.weekly)} nos últimos 7 dias`}
+          />
+        )}
+        {d.status === undefined ? kpiSkeleton : (
+          <KpiCard
+            tone="violet" icon={<BadgeCheck size={20} />}
+            label="Clientes (compraram)" value={num(d.status?.customers ?? null)}
+            hint={d.status && d.total ? `${formatPercent(d.status.customers, d.total)} da base` : undefined}
+          />
+        )}
+        {d.birthdays === undefined ? kpiSkeleton : (
+          <KpiCard
+            tone="amber" icon={<Cake size={20} />} href="/dashboard/aniversarios"
+            label="Aniversariantes do mês" value={num(d.birthdays?.month_total ?? null)}
+            hint={d.birthdays ? `${formatNumber(d.birthdays.today_total)} fazem aniversário hoje` : undefined}
+          />
+        )}
+        {d.status === undefined ? kpiSkeleton : (d.status?.interactions_total ?? 0) > 0 ? (
+          <KpiCard
+            tone="teal" icon={<Activity size={20} />}
+            label="Clientes ativos (90 dias)" value={num(d.status?.active_90d ?? null)}
+            hint="com interação registrada"
+          />
         ) : (
-          <>
-            <KpiCard
-              tone="navy" icon={<Users size={20} />} href="/dashboard/clients"
-              label="Total de contatos" value={formatNumber(data.total)}
-              hint={`+${formatNumber(data.monthly)} neste mês`}
-            />
-            <KpiCard
-              tone="emerald" icon={<UserPlus size={20} />}
-              label="Novos no mês" value={formatNumber(data.monthly)}
-              hint={`${formatNumber(data.weekly)} nos últimos 7 dias`}
-            />
-            <KpiCard
-              tone="violet" icon={<BadgeCheck size={20} />}
-              label="Clientes (compraram)" value={formatNumber(data.customers)}
-              hint={`${formatPercent(data.customers, data.total)} da base`}
-            />
-            <KpiCard
-              tone="amber" icon={<Cake size={20} />} href="/dashboard/aniversarios"
-              label="Aniversariantes do mês" value={formatNumber(data.birthdays.month_total)}
-              hint={`${formatNumber(data.birthdays.today_total)} fazem aniversário hoje`}
-            />
-            {data.interactionsTotal > 0 ? (
-              <KpiCard
-                tone="teal" icon={<Activity size={20} />}
-                label="Clientes ativos (90 dias)" value={formatNumber(data.active90d)}
-                hint="com interação registrada"
-              />
-            ) : (
-              <KpiCard
-                tone="teal" icon={<MessageCircleHeart size={20} />} href="/dashboard/leads"
-                label="Leads para atender" value={hotLeads ? formatNumber(hotLeads.length) : "…"}
-                hint="responderam ao WhatsApp"
-              />
-            )}
-          </>
+          <KpiCard
+            tone="teal" icon={<MessageCircleHeart size={20} />} href="/dashboard/leads"
+            label="Leads para atender" value={hotLeads ? formatNumber(hotLeads.length) : "…"}
+            hint="responderam ao WhatsApp"
+          />
         )}
       </div>
 
       {/* Crescimento + funil */}
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          {data ? <GrowthChart data={data.byMonth} year={now.getFullYear()} /> : <Skeleton className="h-[330px]" />}
+          {d.byMonth === undefined ? <Skeleton className="h-[330px]" /> : <GrowthChart data={d.byMonth ?? []} year={now.getFullYear()} />}
         </div>
-        {data ? <FunnelCard data={data.funnel} /> : <Skeleton className="h-[330px]" />}
+        {d.funnel === undefined ? <Skeleton className="h-[330px]" /> : <FunnelCard data={d.funnel} />}
       </div>
 
       {/* Recentes + aniversariantes de hoje */}
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          {data ? <RecentClientsTable clients={data.recent} onOpen={open} /> : <Skeleton className="h-[300px]" />}
+          {d.recent === undefined ? <Skeleton className="h-[300px]" /> : <RecentClientsTable clients={d.recent ?? []} onOpen={open} />}
         </div>
-        {data ? (
+        {d.birthdays === undefined ? <Skeleton className="h-[300px]" /> : (
           <TodayBirthdays
-            sample={data.birthdays.today}
-            todayTotal={data.birthdays.today_total}
-            monthTotal={data.birthdays.month_total}
+            sample={d.birthdays?.today ?? []}
+            todayTotal={d.birthdays?.today_total ?? 0}
+            monthTotal={d.birthdays?.month_total ?? 0}
             onOpen={open}
           />
-        ) : <Skeleton className="h-[300px]" />}
+        )}
       </div>
 
       {/* Cidades + leads */}
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          {data ? <CityBars data={data.byCity} /> : <Skeleton className="h-[340px]" />}
+          {d.byCity === undefined ? (
+            <Card className="h-full">
+              <CardHeader title="Clientes por cidade" icon={<MapPin size={18} />}
+                subtitle="Contando a base inteira… na primeira carga após uma atualização do sistema pode levar até 1 minuto." />
+              <Spinner className="py-16" />
+            </Card>
+          ) : <CityBars data={d.byCity ?? []} />}
         </div>
         <HotLeadsCard leads={hotLeads} />
       </div>

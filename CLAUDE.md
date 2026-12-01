@@ -78,6 +78,10 @@ src/
   amostra de 20 com poucos campos). Ao abrir a ficha a partir da amostra, usar `open(id)` —
   **nunca** passar o objeto parcial ao `ClientModal`: o `ClientEditForm` reenviaria os campos
   ausentes vazios e apagaria dados.
+- **Carregamento progressivo**: dashboard e Relatórios guardam cada resposta numa fatia própria
+  (`undefined` = carregando, `null` = falhou) e cada bloco aparece quando a sua chega. **Não**
+  voltar a esperar todas as chamadas (`Promise.all/allSettled` + um `setState`): a varredura de
+  cidades (~30–60 s com cache frio) seguraria a tela inteira.
 - **Orçamento de requisições**: rate limit do backend é 100 req / 15 min por IP. O dashboard faz
   9 chamadas; o shell faz 1 (hot-leads) por sessão e o `Protected` 1 (`/auth/me`). Antes de
   adicionar chamadas, reaproveitar `useShell()` / `useCurrentUser()`.

@@ -3,11 +3,11 @@
 // Relatórios com dado real. Engajamento, retenção e inativos continuam ocultos: dependem de
 // `interactions`, que está vazia (decisão do dono, 2026-11-30).
 import { useCallback, useEffect, useState } from "react";
-import { Megaphone } from "lucide-react";
+import { Megaphone, MapPin } from "lucide-react";
 import apiFetch from "@/lib/api";
 import { useOnDataChanged } from "@/lib/dataEvents";
 import { formatNumber, formatPercent } from "@/lib/format";
-import { Card, CardHeader, PageHeader, EmptyState, Skeleton } from "@/components/ui";
+import { Card, CardHeader, PageHeader, EmptyState, Skeleton, Spinner } from "@/components/ui";
 import { FunnelCard, CityBars } from "@/components/dashboard/widgets";
 
 // conversion_rate do backend não é exibido: divide estágios que não são sequenciais
@@ -49,36 +49,38 @@ function SourcesCard({ data, total }: { data: Source[]; total: number }) {
   );
 }
 
-async function fetchReports() {
-  const [f, s, c] = await Promise.allSettled([
-    apiFetch("/dashboard/conversion-funnel"),
-    apiFetch("/dashboard/top-sources"),
-    apiFetch("/dashboard/clients-by-city"),
-  ]);
-  return {
-    funnel: f.status === "fulfilled" ? (f.value as Funnel) : null,
-    sources: s.status === "fulfilled" && Array.isArray(s.value) ? (s.value as Source[]) : [],
-    cities: c.status === "fulfilled" && Array.isArray(c.value) ? (c.value as { city: string; total: number }[]) : [],
-  };
+type Reports = {
+  funnel?: Funnel | null;
+  sources?: Source[] | null;
+  cities?: { city: string; total: number }[] | null;
+};
+
+/** Cada bloco chega por conta própria (origens e cidades varrem a base inteira). */
+function loadReports(apply: (patch: Reports) => void) {
+  apiFetch("/dashboard/conversion-funnel").then((v) => apply({ funnel: v ?? null })).catch(() => apply({ funnel: null }));
+  apiFetch("/dashboard/top-sources").then((v) => apply({ sources: Array.isArray(v) ? v : [] })).catch(() => apply({ sources: null }));
+  apiFetch("/dashboard/clients-by-city").then((v) => apply({ cities: Array.isArray(v) ? v : [] })).catch(() => apply({ cities: null }));
+}
+
+function SlowCard({ title, icon }: { title: string; icon: React.ReactNode }) {
+  return (
+    <Card className="h-full">
+      <CardHeader title={title} icon={icon}
+        subtitle="Contando a base inteira… na primeira carga após uma atualização do sistema pode levar até 1 minuto." />
+      <Spinner className="py-16" />
+    </Card>
+  );
 }
 
 export default function RelatoriosPage() {
-  const [funnel, setFunnel] = useState<Funnel | null>(null);
-  const [sources, setSources] = useState<Source[] | null>(null);
-  const [cities, setCities] = useState<{ city: string; total: number }[] | null>(null);
-
-  const apply = useCallback((r: Awaited<ReturnType<typeof fetchReports>>) => {
-    setFunnel(r.funnel);
-    setSources(r.sources);
-    setCities(r.cities);
-  }, []);
+  const [r, setR] = useState<Reports>({});
 
   useEffect(() => {
     let alive = true;
-    fetchReports().then((r) => { if (alive) apply(r); });
+    loadReports((patch) => { if (alive) setR((prev) => ({ ...prev, ...patch })); });
     return () => { alive = false; };
-  }, [apply]);
-  const reload = useCallback(() => { fetchReports().then(apply); }, [apply]);
+  }, []);
+  const reload = useCallback(() => { loadReports((patch) => setR((prev) => ({ ...prev, ...patch }))); }, []);
   useOnDataChanged(reload);
 
   return (
@@ -86,12 +88,14 @@ export default function RelatoriosPage() {
       <PageHeader title="Relatórios" subtitle="Indicadores calculados sobre a base inteira" />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {funnel || sources ? <FunnelCard data={funnel} showLink={false} /> : <Skeleton className="h-[330px]" />}
-        {sources ? <SourcesCard data={sources} total={funnel?.total ?? 0} /> : <Skeleton className="h-[330px]" />}
+        {r.funnel === undefined ? <Skeleton className="h-[330px]" /> : <FunnelCard data={r.funnel} showLink={false} />}
+        {r.sources === undefined ? <SlowCard title="Origem dos contatos" icon={<Megaphone size={18} />} />
+          : <SourcesCard data={r.sources ?? []} total={r.funnel?.total ?? 0} />}
       </div>
 
       <div className="mt-6">
-        {cities ? <CityBars data={cities} limit={30} /> : <Skeleton className="h-[400px]" />}
+        {r.cities === undefined ? <SlowCard title="Clientes por cidade" icon={<MapPin size={18} />} />
+          : <CityBars data={r.cities ?? []} limit={30} />}
       </div>
     </>
   );
