@@ -46,6 +46,8 @@ src/
       whatsapp/page.tsx           # Status da conexão (só leitura) + aviso de envio suspenso
       lixeira/page.tsx            # Clientes excluídos (paginado) + Restaurar
       historico/page.tsx          # Histórico de atividades (audit_logs), filtro por tipo, paginado
+      conta/page.tsx              # Minha conta: trocar senha (POST /auth/change-password); link no
+                                  #   email do rodapé da sidebar
   components/
     layout/AppShell.tsx           # Sidebar navy + topbar (busca global, sino de leads) + gaveta mobile
                                   #   useShell(): { hotLeads, reloadHotLeads, openImport }

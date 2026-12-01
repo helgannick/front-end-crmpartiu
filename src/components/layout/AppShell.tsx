@@ -161,10 +161,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
             {(email?.[0] ?? "?").toUpperCase()}
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white" title={email ?? undefined}>{email ?? "…"}</p>
-            <p className="text-xs text-slate-500">Conectado</p>
-          </div>
+          <Link href="/dashboard/conta" onClick={() => setDrawerOpen(false)} className="group min-w-0 flex-1" title="Minha conta / trocar senha">
+            <p className="truncate text-sm font-medium text-white group-hover:text-emerald-300" title={email ?? undefined}>{email ?? "…"}</p>
+            <p className="text-xs text-slate-500 group-hover:text-slate-300">Minha conta</p>
+          </Link>
           <button
             onClick={handleLogout}
             disabled={loggingOut}
