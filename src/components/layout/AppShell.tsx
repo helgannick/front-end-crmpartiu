@@ -10,7 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Users, Cake, MessageCircleHeart, BarChart3, Upload,
+  LayoutDashboard, Users, Cake, MessageCircleHeart, BarChart3, Upload, Smartphone, Trash2,
   Menu, X, Search, Bell, LogOut, Loader2,
 } from "lucide-react";
 import apiFetch from "@/lib/api";
@@ -63,8 +63,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
       ],
     },
     {
+      title: "Comunicação",
+      items: [{ href: "/dashboard/whatsapp", label: "WhatsApp", icon: <Smartphone size={18} /> }],
+    },
+    {
       title: "Gestão",
       items: [{ href: "/dashboard/relatorios", label: "Relatórios", icon: <BarChart3 size={18} /> }],
+    },
+    {
+      title: "Sistema",
+      items: [{ href: "/dashboard/lixeira", label: "Lixeira", icon: <Trash2 size={18} /> }],
     },
   ];
 

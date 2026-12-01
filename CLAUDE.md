@@ -43,6 +43,8 @@ src/
       aniversarios/page.tsx       # BirthdayPanel (D-7/D-0 da automação) + lista do mês paginada (/clients?month=)
       leads/page.tsx              # Leads para atender (lista vem do AppShell)
       relatorios/page.tsx         # Funil, origens, cidades (top 30)
+      whatsapp/page.tsx           # Status da conexão (só leitura) + aviso de envio suspenso
+      lixeira/page.tsx            # Clientes excluídos (paginado) + Restaurar
   components/
     layout/AppShell.tsx           # Sidebar navy + topbar (busca global, sino de leads) + gaveta mobile
                                   #   useShell(): { hotLeads, reloadHotLeads, openImport }
@@ -72,6 +74,8 @@ src/
 - **Sem dado fictício**: KPIs sem "+12%" nem sparklines (backend não tem série histórica);
   "Atividades recentes" fora até existir `audit_logs`; `conversion_rate` do funil não é exibido
   (divide estágios não sequenciais — induz leitura errada).
+- **Sidebar (2026-12-01):** Dashboard · Relacionamento (Clientes, Aniversariantes, Leads) ·
+  Comunicação (WhatsApp) · Gestão (Relatórios, Importar contatos) · Sistema (Lixeira).
 - **Sidebar só com módulos que funcionam.** Campanhas, Tarefas, Segmentação, Histórico,
   Usuários e Integrações entram quando existirem.
 - **Aniversariantes no dashboard** vêm de `/dashboard/birthdays/summary?month=&day=` (contagens +
