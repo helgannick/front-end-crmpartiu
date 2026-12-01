@@ -87,6 +87,8 @@ src/
   Gêneros vêm de `client_music_genres[].music_genres.id` e só vão no payload se mudaram.
   Antes o form começava com gêneros vazios e **apagava os gêneros** (142 clientes têm) e o
   evento favorito a cada edição. Se a ficha não carregar, gêneros ficam desativados.
+  "Último evento" começa com a presença mais recente (`client_events` por `attended_at`);
+  trocar registra nova presença. "Outro gênero" adiciona um gênero. Apagar não remove nada.
 - **Aniversariantes no dashboard** vêm de `/dashboard/birthdays/summary?month=&day=` (contagens +
   amostra de 20 com poucos campos). Ao abrir a ficha a partir da amostra, usar `open(id)` —
   **nunca** passar o objeto parcial ao `ClientModal`: o `ClientEditForm` reenviaria os campos

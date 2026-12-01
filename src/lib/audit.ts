@@ -37,6 +37,8 @@ const FIELD_LABELS: Record<string, string> = {
   bought_with_partiu: "Comprou com a Partiu", contacted: "Contactado",
   favorite_event_id: "Evento favorito", birthday_converted_year: "Conversão de aniversário",
   deleted_at: "Exclusão",
+  last_event: "Último evento registrado",
+  genre_added: "Gênero adicionado",
 };
 
 function formatValue(field: string, v: unknown): string {

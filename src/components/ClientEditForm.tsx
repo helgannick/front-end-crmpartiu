@@ -27,6 +27,7 @@ type Client = {
   gender?: "Masculino" | "Feminino" | string | null;
   contacted?: boolean | null;
   client_music_genres?: { music_genres?: { id: string; name: string } | null }[] | null;
+  client_events?: { attended_at?: string | null; events?: { id: string; name: string } | null }[] | null;
 };
 
 function toLabel(value: { name: string } | string | null | undefined): string {
@@ -43,6 +44,13 @@ type Props = {
   onSaved: () => void;
   hideActions?: boolean;
 };
+
+// Último evento = presença mais recente em client_events (não há coluna last_event).
+const latestEventName = (c: Client) =>
+  [...(c.client_events ?? [])]
+    .filter((e) => e.events?.name)
+    .sort((a, b) => String(b.attended_at ?? "").localeCompare(String(a.attended_at ?? "")))[0]?.events?.name
+  ?? toLabel(c.last_event);
 
 const genreIdsOf = (c: Client) =>
   (c.client_music_genres ?? []).map((x) => x.music_genres?.id).filter((id): id is string => !!id);
@@ -95,7 +103,7 @@ function EditForm({
     birth_date: client.birth_date || "",
     lead_source: client.lead_source || "",
     favorite_event: toLabel(client.favorite_event),
-    last_event: toLabel(client.last_event),
+    last_event: latestEventName(client),
     bought_with_partiu: !!client.bought_with_partiu,
     music_genre_other: client.music_genre_other || "",
     gender: client.gender || "",
@@ -109,7 +117,7 @@ function EditForm({
     birth_date: client.birth_date || "",
     lead_source: client.lead_source || "",
     favorite_event: toLabel(client.favorite_event),
-    last_event: toLabel(client.last_event),
+    last_event: latestEventName(client),
     bought_with_partiu: !!client.bought_with_partiu,
     music_genres: genreIdsOf(client),
     music_genre_other: client.music_genre_other || "",
@@ -255,13 +263,18 @@ function EditForm({
         className="w-full rounded-lg bg-black/30 border border-white/10 p-2 text-white"
       />
 
-      {/* Último evento */}
-      <input
-        placeholder="Último evento que foi (opcional)"
-        value={form.last_event}
-        onChange={(e) => setForm({ ...form, last_event: e.target.value })}
-        className="w-full rounded-lg bg-black/30 border border-white/10 p-2 text-white"
-      />
+      {/* Último evento — registra presença (client_events); apagar não remove histórico */}
+      <div>
+        <input
+          placeholder="Último evento que foi (opcional)"
+          value={form.last_event}
+          onChange={(e) => setForm({ ...form, last_event: e.target.value })}
+          className="w-full rounded-lg bg-black/30 border border-white/10 p-2 text-white"
+        />
+        <p className="mt-1 text-xs text-white/40">
+          Ao trocar, registra a presença do cliente nesse evento (data de hoje). Apagar o texto não remove presenças anteriores.
+        </p>
+      </div>
 
       {/* Comprou com PARTIU */}
       <label className="flex items-center gap-2 text-sm text-white/90">
@@ -312,6 +325,9 @@ function EditForm({
           }
           className="mt-3 w-full rounded-lg bg-black/30 border border-white/10 p-2 text-white"
         />
+        <p className="mt-1 text-xs text-white/40">
+          Gênero que não está na lista: é criado e adicionado aos gêneros do cliente.
+        </p>
       </div>
 
       {/* Botão hidden para submit externo */}
