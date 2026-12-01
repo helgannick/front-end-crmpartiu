@@ -209,7 +209,22 @@ Botões de ação existentes:
 birthday_converted_year?: number | null; // ano em que converteu pelo aniversário
 ```
 
-## Cadastro público (`/register`) — estado atual
+## Cadastro público (`/register`) — redesign Hybrid + consentimento (2026-12-01)
+
+- Visual: painel/faixa da marca em navy + formulário claro em seções (Seus dados, Sobre você,
+  Seus rolês), rótulos visíveis, campos de 48 px e texto 16 px (sem zoom no iOS), autocomplete
+  do navegador (`name`, `bday`, `tel-national`, `email`). Lógica toda em `usePublicRegister`.
+- **Consentimento de WhatsApp (LGPD):** caixa opcional, **desmarcada por padrão**, texto em
+  `src/lib/consent.ts` (`WHATSAPP_CONSENT`). Envia `marketing_consent` + `consent_version`; o
+  backend grava o texto oficial da versão em `contact_consents` (migration 010). Mudar o texto =
+  **nova versão nos dois lados** (front `lib/consent.ts` e back `services/consentService.js`).
+- Correções: Instagram ia como `Instagram: [..]` e era descartado → agora `instagram`;
+  datas impossíveis (31/02) e futuras barradas no front; mensagens de erro em português
+  ("e-mail já cadastrado", sem prefixo técnico de campo).
+- `CityAutocomplete`/`SuccessModal` no visual claro; o selo técnico "lista local/cache/IBGE"
+  saiu da tela (o botão "Atualizar lista" continua).
+
+## Cadastro público (`/register`) — estado anterior
 
 Formulário em `src/app/register/page.tsx`, lógica em `src/hooks/usePublicRegister.ts`.
 

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { MAJOR_CITIES } from "@/lib/cities";
 import { getCachedCities, setCachedCities, clearCitiesCache } from "@/lib/cityCache";
+import { WHATSAPP_CONSENT } from "@/lib/consent";
 
 // `id` é o valor enviado ao backend (resolvido por nome em music_genres),
 // `name` é o rótulo exibido no formulário público.
@@ -30,6 +31,8 @@ export function usePublicRegister() {
   const [boughtWithPartiu, setBoughtWithPartiu] = useState("NAO");
   const [gender, setGender] = useState("");
   const [musicGenres, setMusicGenres] = useState<string[]>([]);
+  // Consentimento de WhatsApp (LGPD): opcional e DESMARCADO por padrão
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -67,7 +70,7 @@ export function usePublicRegister() {
     setPhone(""); setBirth(""); setBirthdayDay(""); setBirthdayMonth("");
     setBirthdayYear(""); setInstagramHandle(""); setLeadSource("");
     setFavoriteEvent(""); setLastEvent(""); setBoughtWithPartiu("NAO");
-    setGender(""); setMusicGenres([]);
+    setGender(""); setMusicGenres([]); setMarketingConsent(false);
   }
 
   function validateAndNormalizeDate() {
@@ -78,6 +81,12 @@ export function usePublicRegister() {
     if (d < 1 || d > 31) { setErrorMessage("Dia inválido."); return null; }
     if (m < 1 || m > 12) { setErrorMessage("Mês inválido."); return null; }
     if (y < 1900 || y > currentYear) { setErrorMessage("Ano inválido."); return null; }
+    // Data que existe de verdade (ex.: 31/02 não) e que não está no futuro
+    const date = new Date(y, m - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+      setErrorMessage("Essa data não existe. Confira o dia e o mês."); return null;
+    }
+    if (date > new Date()) { setErrorMessage("A data de aniversário não pode estar no futuro."); return null; }
     return {
       day: String(d).padStart(2, "0"),
       month: String(m).padStart(2, "0"),
@@ -89,6 +98,7 @@ export function usePublicRegister() {
     e.preventDefault();
     setErrorMessage(null);
     if (!cityValid) { setErrorMessage("Selecione uma cidade válida da lista."); return; }
+    if (phone.length < 10) { setErrorMessage("Informe o WhatsApp com DDD (10 ou 11 dígitos)."); return; }
     const normalized = validateAndNormalizeDate();
     if (!normalized) return;
     setLoading(true);
@@ -99,7 +109,10 @@ export function usePublicRegister() {
         bought_with_partiu: boughtBoolean,
         music_genres: musicGenres,
       };
-      if (instagramHandle) body.Instagram = [instagramHandle];
+      // Antes ia como "Instagram: [..]" e o backend descartava
+      if (instagramHandle.trim()) body.instagram = instagramHandle.trim();
+      body.marketing_consent = marketingConsent;
+      body.consent_version = WHATSAPP_CONSENT.version;
       if (leadSource) body.lead_source = leadSource;
       if (favoriteEvent) body.favorite_event = favoriteEvent;
       if (lastEvent) body.last_event = lastEvent;
@@ -109,10 +122,10 @@ export function usePublicRegister() {
       resetForm();
       setShowModal(true);
     } catch (err: unknown) {
-      const message = err && typeof err === "object" && "message" in err
+      const raw = err && typeof err === "object" && "message" in err
         ? String((err as { message?: unknown }).message)
-        : "Ocorreu um erro ao cadastrar.";
-      setErrorMessage(message);
+        : "";
+      setErrorMessage(friendlyError(raw));
     } finally {
       setLoading(false);
     }
@@ -231,5 +244,15 @@ export function usePublicRegister() {
     register, handleBirthChange, handlePhoneChange,
     toggleGenre, handleCityChange, selectCity, handleCityBlur,
     citySource, handleRefreshCityCache,
+    marketingConsent, setMarketingConsent,
   };
+}
+
+// Mensagens do backend → texto para o público (sem nomes de campo técnicos)
+function friendlyError(raw: string) {
+  if (!raw) return "Ocorreu um erro ao cadastrar. Tente novamente.";
+  if (/already registered/i.test(raw)) return "Este e-mail já está cadastrado. Se você já se cadastrou antes, está tudo certo!";
+  if (/muitas requisi/i.test(raw)) return "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.";
+  // "phone: Telefone deve ter...; email: Email inválido" → sem o prefixo do campo
+  return raw.split(";").map((p) => p.replace(/^\s*[\w.]+:\s*/, "").trim()).filter(Boolean).join(" · ");
 }

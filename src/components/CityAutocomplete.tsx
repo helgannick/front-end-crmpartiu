@@ -1,6 +1,11 @@
 "use client";
 
+// Autocompletar de cidade do cadastro público (visual claro, 2026-12-01). Comportamento
+// inalterado: sugestões vêm do hook (lista local → cache → IBGE); só vale cidade escolhida.
+import { Check, AlertTriangle } from "lucide-react";
+
 interface Props {
+  id?: string;
   value: string; valid: boolean;
   suggestions: string[]; showSuggestions: boolean;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -9,46 +14,41 @@ interface Props {
   onRefreshCache?: () => void;
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  static: 'lista local',
-  cache:  'cache',
-  api:    'IBGE',
-};
-
-export function CityAutocomplete({ value, valid, suggestions, showSuggestions, onChange, onBlur, onSelect, cacheSource, onRefreshCache }: Props) {
+export function CityAutocomplete({ id = "city", value, valid, suggestions, showSuggestions, onChange, onBlur, onSelect, cacheSource, onRefreshCache }: Props) {
+  const open = showSuggestions && suggestions.length > 0;
   return (
     <div className="relative">
       <input
-        className={`w-full p-3 rounded-xl bg-white/10 border backdrop-blur-xl text-white placeholder-white/50 focus:outline-none focus:ring-2 transition-all ${
-          valid ? "border-emerald-500 focus:ring-emerald-500/30" : "border-white/20 focus:ring-white/30"
+        id={id}
+        className={`h-12 w-full rounded-xl border bg-white px-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 ${
+          valid ? "border-emerald-500 focus:ring-emerald-500/30" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500/30"
         }`}
-        placeholder="(Escreva a cidade e seleciona na lista)"
+        placeholder="Ex.: Rio de Janeiro"
         type="text" value={value} onChange={onChange} onBlur={onBlur}
-        required autoComplete="off" aria-label="Cidade"
+        required autoComplete="off" aria-autocomplete="list" aria-expanded={open}
+        aria-controls={`${id}-list`} role="combobox"
       />
-      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-        {cacheSource && (
-          <span className="text-xs text-white/40 bg-white/10 px-1.5 py-0.5 rounded-full">
-            {SOURCE_LABEL[cacheSource]}
-          </span>
-        )}
-        {value.length > 0 && (
-          <span className="text-sm">{valid ? "✅" : "⚠️"}</span>
-        )}
-      </div>
-      {showSuggestions && suggestions.length > 0 && (
-        <ul className="absolute z-50 w-full mt-1 rounded-xl bg-[#0a0a23] border border-white/20 shadow-xl max-h-52 overflow-y-auto">
+      {value.length > 0 && (
+        <span className="absolute right-3.5 top-1/2 -translate-y-1/2" aria-hidden>
+          {valid
+            ? <Check size={18} className="text-emerald-600" />
+            : <AlertTriangle size={18} className="text-amber-500" />}
+        </span>
+      )}
+      {open && (
+        <ul id={`${id}-list`} role="listbox"
+          className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {suggestions.map((nome) => (
-            <li key={nome} onMouseDown={() => onSelect(nome)}
-              className="px-4 py-2 text-white text-sm cursor-pointer hover:bg-white/10 transition-all">
+            <li key={nome} role="option" aria-selected={false} onMouseDown={() => onSelect(nome)}
+              className="cursor-pointer px-4 py-3 text-base text-slate-800 transition hover:bg-emerald-50">
               {nome}
             </li>
           ))}
           {onRefreshCache && cacheSource === 'cache' && (
-            <li className="px-4 py-2 border-t border-white/10">
+            <li className="border-t border-slate-100 px-4 py-2">
               <button type="button" onMouseDown={onRefreshCache}
-                className="text-xs text-white/40 hover:text-white/70 transition-colors">
-                Atualizar lista
+                className="text-xs text-slate-400 transition-colors hover:text-slate-600">
+                Não achou sua cidade? Atualizar lista
               </button>
             </li>
           )}
